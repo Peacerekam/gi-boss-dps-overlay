@@ -10,6 +10,19 @@ readonly record struct Region(int X, int Y, int W, int H)
     /// <summary>Results screen: title and the list of official clear times. Only read after a fight.</summary>
     public static readonly Region Results = new(700, 250, 1200, 820);
 
+    public static readonly Region Name = new(970, 18, 620, 48);
+    /// <summary>A shield icon pushes "Lv. 110" to the left, so this covers both positions.</summary>
+    public static readonly Region Level = new(868, 96, 144, 36);
+    public static readonly Region Bar = new(1000, 98, 550, 32);
+    public static readonly Region Timer = new(1238, 188, 146, 54);
+
+    /// <summary>What must stay uncovered, because our own overlay is part of the screenshots.</summary>
+    public static readonly (string What, Region Area)[] Needed =
+    {
+        ("boss name", Name), ("boss level", Level), ("HP bar", Bar), ("timer", Timer),
+        ("results screen", new(870, 270, 820, 430)), ("results screen", new(820, 640, 1040, 370))   // title, list of times
+    };
+
     /// <summary>Everything the pipeline ever looks at.</summary>
     public static readonly Region All = new(700, 0, 1200, 1080);
 

@@ -23,6 +23,7 @@ sealed class Overlay : Window
     readonly Line _avgLine = new() { Stroke = Dim, StrokeThickness = 1, StrokeDashArray = new() { 3, 3 } };
     readonly Border _panel;
     readonly StackPanel _details = new();
+    readonly double _detailsHeight;
     IntPtr _hwnd; bool _moving, _hidden;
 
     public Overlay(Config cfg, Live live)
@@ -47,6 +48,7 @@ sealed class Overlay : Window
         _note.TextWrapping = TextWrapping.Wrap;
         _panel = new Border { Child = stack, Padding = new(14, 10, 14, 10), CornerRadius = new(8), Background = new SolidColorBrush(Color.FromArgb(0xC8, 0x14, 0x18, 0x26)), BorderThickness = new(1), BorderBrush = Brushes.Transparent, Opacity = cfg.Opacity };
         Content = _panel;
+        _details.Measure(new Size(W, double.PositiveInfinity)); _detailsHeight = _details.DesiredSize.Height;
         MouseLeftButtonDown += (_, _) => { if (_moving) DragMove(); };
 
         SourceInitialized += (_, _) =>
@@ -71,7 +73,6 @@ sealed class Overlay : Window
     {
         _moving = !_moving;
         ClickThrough(!_moving);
-        _panel.BorderBrush = _moving ? Gold : Brushes.Transparent;
         if (_moving || _live.Latest is not { GameFound: true } s) return;
         Native.GetWindowRect(_hwnd, out var r);
         _cfg.X = Math.Round((r.L - s.WinX) / s.Scale); _cfg.Y = Math.Round((r.T - s.WinY) / s.Scale); _cfg.Save();
@@ -97,7 +98,14 @@ sealed class Overlay : Window
         if (!_moving && _hwnd != IntPtr.Zero)
             Native.SetWindowPos(_hwnd, new IntPtr(-1), s.WinX + (int)(_cfg.X * s.Scale), s.WinY + (int)(_cfg.Y * s.Scale), 0, 0, 0x0011);
 
-        _note.Text = _moving ? "Drag me. Ctrl+Alt+M to lock." : s.Error ?? "";
+        string covered = Covered(s);
+        _panel.BorderBrush = covered != "" ? Red : _moving ? Gold : Brushes.Transparent;
+        _note.Text = string.Join("\n", new[]
+        {
+            covered == "" ? null : $"In the way of: {covered}.",
+            _moving ? "Drag me. Ctrl+Alt+M to lock." : covered == "" ? null : "Ctrl+Alt+M to move me.",
+            s.Error
+        }.Where(l => l != null));
         _note.Visibility = _note.Text == "" ? Visibility.Collapsed : Visibility.Visible;
 
         if (s.State == FightState.Idle)
@@ -131,6 +139,24 @@ sealed class Overlay : Window
         _est.Foreground = running && est > s.TimeLimit ? Red : running && est <= s.TimeLimit ? Green : Fg;
         _need.Text = running && left > 1 ? Rate(s.Fraction / left) : "–";
         Graph(s);
+    }
+
+    /// <summary>
+    /// What the overlay hides from its own screenshots, or "". Uses the size it has during a fight, so a bad position
+    /// already shows while waiting for the boss.
+    /// </summary>
+    string Covered(Snapshot s)
+    {
+        if (_cfg.HideFromRecordings || _hwnd == IntPtr.Zero || _panel.ActualWidth == 0) return "";
+        double px = _cfg.Size * s.Scale, x = _cfg.X * s.Scale, y = _cfg.Y * s.Scale;
+        if (_moving) { Native.GetWindowRect(_hwnd, out var r); x = r.L - s.WinX; y = r.T - s.WinY; }
+        double height = _panel.ActualHeight - (_note.IsVisible ? _note.ActualHeight : 0) + (_details.IsVisible ? 0 : _detailsHeight);
+        var me = new Rect(x, y, _panel.ActualWidth * px, height * px);
+        return string.Join(", ", Region.Needed.Where(n =>
+        {
+            var a = n.Area.In(s.WinW, s.WinH);
+            return a.X < me.Right && a.X + a.W > me.Left && a.Y < me.Bottom && a.Y + a.H > me.Top;
+        }).Select(n => n.What).Distinct());
     }
 
     /// <summary>10 s rolling DPS over the fight; the dashed line is the overall average.</summary>

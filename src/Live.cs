@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 
 namespace StygianDps;
 
-sealed record Snapshot(bool GameFound, bool Foreground, int WinX, int WinY, double Scale, FightState State, string? Boss, int Level,
+sealed record Snapshot(bool GameFound, bool Foreground, int WinX, int WinY, int WinW, int WinH, double Scale, FightState State, string? Boss, int Level,
     double MaxHp, double Fraction, double Elapsed, int TimeLimit, double AvgRate, double WindowRate, (double T, double Frac)[] History, string? Error, double FrameMs);
 
 /// <summary>Background loop: locate the game window, screenshot the HUD strip, run the pipeline, publish a snapshot.</summary>
@@ -33,7 +33,7 @@ sealed class Live
         catch (Exception e) { Latest = Empty(e.Message); }
     }
 
-    static Snapshot Empty(string? err) => new(false, false, 0, 0, 1, FightState.Idle, null, 0, 0, 1, 0, 120, 0, 0, Array.Empty<(double, double)>(), err, 0);
+    static Snapshot Empty(string? err) => new(false, false, 0, 0, 0, 0, 1, FightState.Idle, null, 0, 0, 1, 0, 120, 0, 0, Array.Empty<(double, double)>(), err, 0);
 
     void Run(ref string? error)
     {
@@ -75,7 +75,7 @@ sealed class Live
             var k = pipe.Tracker; var b = pipe.Boss;
             double hp = b?.MaxHp ?? 0;
             ms = clock.Elapsed.TotalSeconds * 1000 - t * 1000;
-            Latest = new(true, fg, o.X, o.Y, Math.Min(rc.B / 1440.0, rc.R / 2560.0), k.State, b?.Name, b?.Level ?? 0, hp, k.Fraction, k.Elapsed, k.TimeLimit,
+            Latest = new(true, fg, o.X, o.Y, rc.R, rc.B, Math.Min(rc.B / 1440.0, rc.R / 2560.0), k.State, b?.Name, b?.Level ?? 0, hp, k.Fraction, k.Elapsed, k.TimeLimit,
                 k.AverageRate, k.WindowRate, k.History.ToArray(), error, ms);
         }
     }

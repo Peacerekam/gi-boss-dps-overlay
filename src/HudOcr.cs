@@ -19,7 +19,7 @@ sealed class HudOcr
     public int? ReadTimer(Frame f)
     {
         // The timer is white and turns red near the end; the red channel is bright in both cases.
-        string t = Ocr(f, 378, 172, 146, 54, redOnly: true, lo: 165, hi: 245);
+        string t = Ocr(f, Region.Timer, redOnly: true, lo: 165, hi: 245);
         t = Digits(t).Replace('.', ':').Replace(';', ':').Replace(" ", "");
         var m = Regex.Match(t, @"([01]\d):?([0-5]\d)$");
         if (!m.Success) return null;
@@ -55,12 +55,11 @@ sealed class HudOcr
 
     static string Letters(string s) => new(s.Where(char.IsLetter).Select(char.ToLowerInvariant).ToArray());
 
-    public string ReadName(Frame f) => Ocr(f, 110, 2, 620, 48, redOnly: false, lo: 150, hi: 235).Trim();
+    public string ReadName(Frame f) => Ocr(f, Region.Name, redOnly: false, lo: 150, hi: 235).Trim();
 
     public int? ReadLevel(Frame f)
     {
-        // A shield icon pushes "Lv. 110" to the left, so the region covers both positions.
-        string t = Ocr(f, 8, 80, 144, 36, redOnly: false, lo: 150, hi: 235);
+        string t = Ocr(f, Region.Level, redOnly: false, lo: 150, hi: 235);
         int v = t.IndexOf("v", StringComparison.OrdinalIgnoreCase);
         var m = Regex.Match(Digits(v >= 0 ? t[(v + 1)..] : t).Replace(" ", ""), @"\d{2,3}");
         return m.Success ? int.Parse(m.Value) : null;
@@ -76,8 +75,9 @@ sealed class HudOcr
         _ => c
     }).ToArray());
 
-    string Ocr(Frame f, double rx, double ry, double rw, double rh, bool redOnly, int lo, int hi) =>
-        Recognize(f, rx, ry, rw, rh, redOnly, lo, hi, 1.5).Text;
+    /// <param name="r">Part of the HUD frame to read.</param>
+    string Ocr(Frame f, Region r, bool redOnly, int lo, int hi) =>
+        Recognize(f, r.X - Region.Hud.X, r.Y - Region.Hud.Y, r.W, r.H, redOnly, lo, hi, 1.5).Text;
 
     OcrResult Recognize(Frame f, double rx, double ry, double rw, double rh, bool redOnly, int lo, int hi, double up)
     {

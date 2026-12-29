@@ -41,6 +41,7 @@ Next to the exe: `config.json` (position, size, opacity, HP overrides), `runs.cs
 - 1 bar pixel is 0,185 % of boss HP at 1440p, so single small hits are invisible; totals are not affected.
 - Boss names are matched in English only.
 - Don't place the overlay over the boss name, `Lv.`, HP bar or timer: it reads the same screen you see.
+  It turns red and says what it is in the way of. Not needed with `HideFromRecordings`, which also hides it from itself.
 - Damage into shields does not move the HP bar, so it is not counted.
 - Time limits of 120 s and 600 s are recognised, from the timer itself. If the overlay is started with under 2 minutes left
   on a 600 s fight, it will assume 120 s.
