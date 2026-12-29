@@ -1,6 +1,6 @@
 using System;
 
-namespace StygianDps;
+namespace GiBossDps;
 
 /// <param name="Wide">The longer kind of bar, see <see cref="Region.WideBar"/>.</param>
 readonly record struct BarReading(bool Visible, double Fraction, bool Wide = false)

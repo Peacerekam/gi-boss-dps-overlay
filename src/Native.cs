@@ -1,7 +1,7 @@
 using System;
 using System.Runtime.InteropServices;
 
-namespace StygianDps;
+namespace GiBossDps;
 
 static class Native
 {

@@ -5,7 +5,7 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
 
-namespace StygianDps;
+namespace GiBossDps;
 
 /// <summary>DPS over one past fight, with its rotations. Shows the DPS at the mouse pointer.</summary>
 sealed class RunChart : FrameworkElement

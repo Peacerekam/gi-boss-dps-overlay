@@ -6,8 +6,8 @@
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>disable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <RootNamespace>StygianDps</RootNamespace>
-    <AssemblyName>StygianDps</AssemblyName>
+    <RootNamespace>GiBossDps</RootNamespace>
+    <AssemblyName>GiBossDps</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <PlatformTarget>x64</PlatformTarget>

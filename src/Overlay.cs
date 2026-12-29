@@ -8,7 +8,7 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
 
-namespace StygianDps;
+namespace GiBossDps;
 
 /// <summary>
 /// The optional in-game overlay: click-through, never focused, always on top. Controlled from <see cref="MainWindow"/>.
@@ -87,7 +87,7 @@ sealed class Overlay : Window
     /// <summary>What all overlay windows have in common.</summary>
     static void Setup(Window w)
     {
-        w.Title = "Stygian DPS overlay"; w.WindowStyle = WindowStyle.None; w.AllowsTransparency = true; w.Background = Brushes.Transparent;
+        w.Title = "GI Boss DPS Overlay"; w.WindowStyle = WindowStyle.None; w.AllowsTransparency = true; w.Background = Brushes.Transparent;
         w.Topmost = true; w.ShowInTaskbar = false; w.ShowActivated = false; w.ResizeMode = ResizeMode.NoResize; w.SizeToContent = SizeToContent.WidthAndHeight;
     }
 

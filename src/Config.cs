@@ -4,7 +4,7 @@ using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace StygianDps;
+namespace GiBossDps;
 
 /// <summary>Panel: a box that can be placed anywhere. Game: looks like a part of the game's own HUD, so its place and size are fixed.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<OverlayLook>))]

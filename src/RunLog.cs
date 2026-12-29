@@ -6,7 +6,7 @@ using System.Linq;
 using System.Text;
 using Microsoft.VisualBasic.FileIO;
 
-namespace StygianDps;
+namespace GiBossDps;
 
 /// <summary>Past attempts: a row each in runs.csv, and the course of each fight in a file of its own in the folder "runs".</summary>
 static class RunLog

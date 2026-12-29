@@ -4,7 +4,7 @@ using System.Windows.Input;
 using System.Windows.Markup;
 using System.Windows.Media;
 
-namespace StygianDps;
+namespace GiBossDps;
 
 /// <summary>A list with columns whose text can be selected and copied. A double click selects the whole cell.</summary>
 static class Table

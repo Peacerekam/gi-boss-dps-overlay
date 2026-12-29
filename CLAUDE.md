@@ -1,4 +1,4 @@
-# Stygian DPS overlay
+# Genshin Impact Boss DPS Overlay
 
 C#/WPF overlay that shows DPS in Genshin's Stygian Onslaught (the main focus) and against any other boss with an HP bar at the top, by reading the screen. See README.md for usage, how each class fits in, and known limits.
 
@@ -21,7 +21,7 @@ A finished fight goes to `RunLog` (row in `runs.csv`, `Timeline` in `runs/`). Th
 Needs the .NET 11 SDK, ffmpeg in PATH (replay only) and Windows' English OCR language.
 
     dotnet build -c Release -o bin/out
-    bin/out/StygianDps.exe --replay "<recording.mp4>" | Out-Host   # PowerShell; in Git Bash use | cat
+    bin/out/GiBossDps.exe --replay "<recording.mp4>" | Out-Host   # PowerShell; in Git Bash use | cat
 
 - It is a windowed app, so without a pipe it prints nothing.
 - A running overlay locks `bin/out`. Ask the user to quit it, or build to a temp folder with `-o`; don't kill it.

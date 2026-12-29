@@ -1,6 +1,6 @@
 using System;
 
-namespace StygianDps;
+namespace GiBossDps;
 
 /// <summary>A part of the game screen, in "reference pixels": a 2560x1440 game window.</summary>
 readonly record struct Region(int X, int Y, int W, int H)

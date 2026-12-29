@@ -5,7 +5,7 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
 
-namespace StygianDps;
+namespace GiBossDps;
 
 /// <summary>Chart and rotations of the attempt picked on the Runs tab.</summary>
 sealed class RunDetails : Border

@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace StygianDps;
+namespace GiBossDps;
 
 /// <summary>Ended: a boss outside Stygian Onslaught went away, but it is not known to be dead.</summary>
 enum FightState { Idle, Fighting, Cleared, TimedOut, Failed, Aborted, Ended }

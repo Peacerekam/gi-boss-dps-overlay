@@ -6,7 +6,7 @@ using System.Windows.Media;
 using System.Windows.Media.Effects;
 using System.Windows.Shapes;
 
-namespace StygianDps;
+namespace GiBossDps;
 
 /// <summary>
 /// The "In-game" look: the DPS numbers as loose pieces that continue the game's own HUD, in its font, colours and sizes.
@@ -15,7 +15,7 @@ namespace StygianDps;
 /// </summary>
 sealed class GameHud
 {
-    static readonly FontFamily Font = new(new Uri("pack://application:,,,/StygianDps;component/"), "./src/fonts/#HYWenHei-85W");
+    static readonly FontFamily Font = new(new Uri("pack://application:,,,/GiBossDps;component/"), "./src/fonts/#HYWenHei-85W");
     static readonly Brush White = B(0xFFFFFF), Soft = B(0xD9DCE6), Gold = B(0xFADE8C), Teal = B(0x3FA9C4), Red = B(0xFF8A7A), Green = B(0xB5F08A);
 
     /// <summary>One part of the look, drawn in reference pixels.</summary>

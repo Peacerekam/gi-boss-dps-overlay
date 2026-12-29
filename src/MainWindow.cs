@@ -14,7 +14,7 @@ using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Threading;
 
-namespace StygianDps;
+namespace GiBossDps;
 
 /// <summary>The app itself: live DPS, past runs and every setting. The in-game overlay is optional and switched on from here.</summary>
 sealed class MainWindow : Window
@@ -49,7 +49,7 @@ sealed class MainWindow : Window
     {
         _cfg = cfg; _live = live; _overlay = overlay;
         _details = new(cfg, SaveSoon, close: () => _runs.SelectedItem = null) { Visibility = Visibility.Collapsed };
-        Title = "Stygian DPS"; MinWidth = 500; MinHeight = 420; Width = cfg.WindowWidth; Height = cfg.WindowHeight;
+        Title = "GI Boss DPS Overlay"; MinWidth = 500; MinHeight = 420; Width = cfg.WindowWidth; Height = cfg.WindowHeight;
 #pragma warning disable WPF0001   // the built-in Windows 11 look is still marked as experimental
         ThemeMode = ThemeMode.Dark;
 #pragma warning restore WPF0001
@@ -221,7 +221,7 @@ sealed class MainWindow : Window
     {
         try { RunLog.Clear(); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or OperationCanceledException)
-        { MessageBox.Show("The runs could not be cleared. Is runs.csv or a file in the runs folder open in another program?\n\n" + e.Message, "Stygian DPS"); }
+        { MessageBox.Show("The runs could not be cleared. Is runs.csv or a file in the runs folder open in another program?\n\n" + e.Message, "GI Boss DPS Overlay"); }
     }
 
     UIElement SettingsPage()
@@ -371,7 +371,7 @@ sealed class MainWindow : Window
     static void Shell(string path)
     {
         try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); }
-        catch (Exception e) when (e is System.ComponentModel.Win32Exception or FileNotFoundException) { MessageBox.Show(e.Message, "Stygian DPS"); }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or FileNotFoundException) { MessageBox.Show(e.Message, "GI Boss DPS Overlay"); }
     }
 
     static TextBlock Head(string t) => new() { Text = t, FontSize = 16, FontWeight = FontWeights.SemiBold, Margin = new(0, 16, 0, 6) };

@@ -4,7 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Shapes;
 
-namespace StygianDps;
+namespace GiBossDps;
 
 /// <summary>
 /// The in-game look on a sketch of the top left part of the game's HUD, for the app window. Shows the current fight, or an

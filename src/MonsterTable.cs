@@ -4,7 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 
-namespace StygianDps;
+namespace GiBossDps;
 
 /// <summary>
 /// Max HP of every named monster at every level, from the game's own data (bosses.json, made by tools/update_bosses.py).

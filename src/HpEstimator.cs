@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace StygianDps;
+namespace GiBossDps;
 
 /// <summary>
 /// Works out a boss's max HP from hits: a hit for 280 766 that takes 5 % off the bar means about 5,6 million HP.

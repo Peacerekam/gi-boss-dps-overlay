@@ -5,7 +5,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace StygianDps;
+namespace GiBossDps;
 
 /// <param name="Foreground">The game is the active window.</param>
 /// <param name="Timed">The fight has a countdown.</param>

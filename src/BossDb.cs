@@ -7,7 +7,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.Tasks;
 
-namespace StygianDps;
+namespace GiBossDps;
 
 sealed record Boss(string Name, int Level, double MaxHp)
 {
@@ -62,7 +62,7 @@ sealed class BossDb
             return db;
         }
         using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("stygian-dps-overlay/0.1");
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("gi-boss-dps-overlay/0.1");
         using var doc = JsonDocument.Parse(await http.GetStringAsync($"https://lunaris.moe/data/leylinechallenge/{season}.json"));
         foreach (var level in doc.RootElement.GetProperty("levels").EnumerateArray())
         foreach (var cfg in level.GetProperty("levelConfigs").EnumerateArray())

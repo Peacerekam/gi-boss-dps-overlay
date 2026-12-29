@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace StygianDps;
+namespace GiBossDps;
 
 /// <summary>
 /// Estimates where each character rotation of a fight starts. A rotation starts when the main damage dealer leaves the field

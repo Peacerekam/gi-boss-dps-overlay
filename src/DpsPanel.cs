@@ -5,7 +5,7 @@ using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Shapes;
 
-namespace StygianDps;
+namespace GiBossDps;
 
 /// <summary>The DPS read-out itself. Shown both in the app window and in the in-game overlay.</summary>
 sealed class DpsPanel : Border
@@ -62,7 +62,7 @@ sealed class DpsPanel : Border
         _details.Visibility = idle && !_alwaysFull ? Visibility.Collapsed : Visibility.Visible;
         if (idle)
         {
-            _title.Text = "Stygian DPS"; _status.Text = "waiting for boss"; _status.Foreground = Dim; _dpsUnit.Text = "DPS";
+            _title.Text = "GI Boss DPS"; _status.Text = "waiting for boss"; _status.Foreground = Dim; _dpsUnit.Text = "DPS";
             _dps.Text = _hp.Text = _recent.Text = _est.Text = _need.Text = Readout.None; _bar.Width = 0;
             return;
         }

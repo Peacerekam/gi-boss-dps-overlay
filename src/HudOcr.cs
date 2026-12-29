@@ -6,7 +6,7 @@ using Windows.Globalization;
 using Windows.Graphics.Imaging;
 using Windows.Media.Ocr;
 
-namespace StygianDps;
+namespace GiBossDps;
 
 /// <summary>Reads the timer, boss name and boss level with the OCR engine built into Windows.</summary>
 sealed class HudOcr

@@ -5,7 +5,7 @@ using System.Globalization;
 using System.IO;
 using System.Threading.Tasks;
 
-namespace StygianDps;
+namespace GiBossDps;
 
 /// <summary>Feeds a recording through the live pipeline.</summary>
 static class Replay

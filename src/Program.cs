@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 
-namespace StygianDps;
+namespace GiBossDps;
 
 static class Program
 {
@@ -27,9 +27,9 @@ static class Program
         }
 
         string? window = Opt("--window");   // attach to any window, e.g. a video player showing a recording
-        using var once = new System.Threading.Mutex(true, "StygianDpsOverlay" + window, out bool first);
+        using var once = new System.Threading.Mutex(true, "GiBossDpsOverlay" + window, out bool first);
         // Starting it again brings back the window, e.g. when it was minimized to a tray icon that Windows keeps out of sight.
-        using var show = new System.Threading.EventWaitHandle(false, System.Threading.EventResetMode.AutoReset, "StygianDpsOverlayShow" + window);
+        using var show = new System.Threading.EventWaitHandle(false, System.Threading.EventResetMode.AutoReset, "GiBossDpsOverlayShow" + window);
         if (!first) { Native.AllowSetForegroundWindow(-1); show.Set(); return 1; }
         var cfg = Config.Load();
         var app = new System.Windows.Application { ShutdownMode = System.Windows.ShutdownMode.OnMainWindowClose };
@@ -43,7 +43,7 @@ static class Program
         var menu = new System.Windows.Forms.ContextMenuStrip();
         menu.Items.Add("Open", null, (_, _) => main.BringBack());
         menu.Items.Add("Exit", null, (_, _) => main.Close());
-        using var tray = new System.Windows.Forms.NotifyIcon { Icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!), Text = "Stygian DPS", Visible = true, ContextMenuStrip = menu };
+        using var tray = new System.Windows.Forms.NotifyIcon { Icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!), Text = "GI Boss DPS Overlay", Visible = true, ContextMenuStrip = menu };
         tray.DoubleClick += (_, _) => main.BringBack();
         return app.Run();
     }

@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace StygianDps;
+namespace GiBossDps;
 
 /// <summary>Boss HP over the time of one fight, and who was on the field.</summary>
 /// <param name="points">Time in the fight, HP as a fraction of max HP, party slot (0 if not known).</param>

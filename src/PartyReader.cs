@@ -1,6 +1,6 @@
 using System;
 
-namespace StygianDps;
+namespace GiBossDps;
 
 /// <summary>
 /// Finds out which character is on the field. Each party member has a white box with their key number at the right edge of

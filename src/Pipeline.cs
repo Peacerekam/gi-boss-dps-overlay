@@ -6,7 +6,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 
-namespace StygianDps;
+namespace GiBossDps;
 
 /// <summary>What the game shows right now, for looks that behave like a part of its HUD.</summary>
 /// <param name="Summary">The boss HUD is gone after a kill, and there is no results screen.</param>

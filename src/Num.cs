@@ -1,7 +1,7 @@
 using System;
 using System.Globalization;
 
-namespace StygianDps;
+namespace GiBossDps;
 
 /// <summary>SI style numbers: space as thousands separator, comma as decimal mark.</summary>
 static class Num

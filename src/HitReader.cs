@@ -6,7 +6,7 @@ using Windows.Globalization;
 using Windows.Graphics.Imaging;
 using Windows.Media.Ocr;
 
-namespace StygianDps;
+namespace GiBossDps;
 
 /// <summary>Reads the damage numbers that pop up on hits. Misses many of them, so nothing may depend on a single one.</summary>
 sealed class HitReader

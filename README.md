@@ -1,4 +1,4 @@
-# Stygian DPS overlay (prototype)
+# Genshin Impact Boss DPS Overlay
 
 Shows DPS against the boss in Genshin's Stygian Onslaught, and any other boss with an HP bar at the top of the screen, using
 only screenshots.
@@ -9,7 +9,7 @@ It does not open the game process, inject anything or look at network traffic.
 Quit a running overlay before rebuilding, otherwise its files are locked.
 
     dotnet build -c Release -o bin/out
-    bin/out/StygianDps.exe
+    bin/out/GiBossDps.exe
 
 Start it before or during a fight. Run the game in **borderless / windowed** mode.
 
@@ -67,8 +67,8 @@ over time, one file per attempt), `cache/` (boss HP).
 
 ## Test on a recording (needs ffmpeg in PATH)
 
-    bin/out/StygianDps.exe --replay "C:\path\to\recording.mp4" | Out-Host   # results per attempt (Git Bash: | cat)
-    bin/out/StygianDps.exe --window "Some Player Title"                        # live overlay on any window
+    bin/out/GiBossDps.exe --replay "C:\path\to\recording.mp4" | Out-Host   # results per attempt (Git Bash: | cat)
+    bin/out/GiBossDps.exe --window "Some Player Title"                        # live overlay on any window
 
 `--save` adds the attempts to the Runs tab of that build. `--rotations bin/out/runs/*.csv` prints the rotations of saved runs, with and without
 the help of character swaps. `--csv out.csv` writes every reading, `--start 280` skips ahead, `--height 1080` simulates a lower resolution.

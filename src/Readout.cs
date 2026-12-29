@@ -1,4 +1,4 @@
-namespace StygianDps;
+namespace GiBossDps;
 
 enum Pace { Unknown, InTime, TooSlow }
 
