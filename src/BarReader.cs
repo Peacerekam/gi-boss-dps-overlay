@@ -34,7 +34,10 @@ static class BarReader
     }
 
     static bool IsRed(int r, int g, int b) => r > 205 && g < 165 && Math.Abs(g - b) < 45 && r - g > 85;
-    static bool IsTrail(int r, int g, int b) => r > 225 && g is > 170 and < 235 && b < 185 && r - b > 70 && g - b > 25;
+    /// <summary>The fill without anything over it. Lights behind the empty part can make that red as well, but not this red.</summary>
+    static bool IsFill(int r, int g, int b) => r > 238 && g is > 65 and < 112 && Math.Abs(g - b) < 14;
+    /// <summary>Torches in the background are nearly this yellow, but paler.</summary>
+    static bool IsTrail(int r, int g, int b) => r > 225 && g is > 185 and < 220 && b > 100 && g + b < 370;
 
     /// <param name="wide">Which kind of bar the current boss has; null if not known yet.</param>
     public static BarReading Read(Frame f, bool? wide)
@@ -66,6 +69,18 @@ static class BarReader
 
         int start = left + Math.Max(1, (int)Math.Round(2 * s)), x = start;
         while (x < right) { var p = Px(x); if (!IsRed(p.r, p.g, p.b)) break; x++; }
+
+        // Sparkles of a shield or damage numbers can cover a part of the fill. Then it goes on to the right of them.
+        if (x > start)
+            for (int k = x, run = 0, pure = 0, dark = 0; k < right; k++)
+            {
+                var p = Px(k);
+                if (p.r < 205) dark++;
+                run = IsRed(p.r, p.g, p.b) ? run + 1 : 0;
+                pure = run == 0 ? 0 : IsFill(p.r, p.g, p.b) ? pure + 1 : pure;
+                // A bright flash makes the fill paler, but unlike the empty part it is nowhere dark.
+                if (pure >= Math.Max(4, 10 * s) || dark == 0 && run >= 40 * s) x = k + 1;
+            }
 
         if (x == start)
         {

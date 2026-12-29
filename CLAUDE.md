@@ -59,11 +59,13 @@ Needs the .NET 11 SDK, ffmpeg in PATH (replay only) and Windows' English OCR lan
 
 - Menacing (Lv. 100) multiplies boss HP by a factor that differs per boss (1,16 to 3,98 in season 5269014). lunaris.moe only has the value without it: exactly the Lv. 90 HP x 1,49487, for all six bosses of seasons 5269013 and 5269014, on the website as well. Hard, Fearless and Dire are right there (checked against damage numbers). `BossDb.Menacing` needs new values every season.
 - Stygian bosses also exist elsewhere under the same name with different HP, so a name alone never identifies them.
-- The same boss name can have several HP values in the datamine. The Spiral Abyss multiplies it, by floor and game version (`MonsterTable.Multipliers`, from the wiki page Enemy/Level_Scaling). Floor 12 was 3,75 before 7.1 (measured on four bosses) and is 4,75 since (wiki only, not measured yet).
+- The same boss name can have several HP values in the datamine. The Spiral Abyss multiplies it, by floor and game version (`MonsterTable.Multipliers`, from the wiki page Enemy/Level_Scaling). Floor 12 was 3,75 before 7.1 (measured on four bosses) and is 4,75 since (measured on one boss, Chimeric Winged Lion Lv. 95: 4 704 134).
 - Local legends have affix 2101 in the datamine but no link to their name. The names are in `tools/update_bosses.py`, from the wiki.
 - The Abyss countdown pauses between the two halves and is shared by several bosses.
 - A drop of the bar often includes hits that were not read, so damage / drop is on average too low as an estimate of max HP. `HpEstimator` allows for that. Check changes to it against Stygian fights, where max HP is known.
 - Damage numbers can cover the HP bar for a second or two. Bar readings that jump down and back are not healing.
+- Boss shields have a thin bar of their own below the HP bar, drawn differently per shield, with sparkles that can cover a few pixels of the HP bar. HP does not move until the shield is gone.
+- Reactions such as Stellar-Conduct show slanted damage numbers that fade from white to the element's colour. They can be most of a team's damage, so without them the max HP is guessed wrong.
 - There are two kinds of HP bar: the normal one (Stygian, Abyss, weekly bosses, local legends) and a wider one with the level further left (seen on the open-world boss Tenebrous Papilla). `BarReader` tries both, and `Pipeline` keeps one per boss.
 - The HUD of 2022 recordings has yet another bar, longer and orange, and is not supported.
 

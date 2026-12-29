@@ -14,6 +14,10 @@ sealed class HitReader
     /// <summary>Colours of damage numbers by element. White (physical) is left out: too much other text is white.</summary>
     static readonly (int R, int G, int B)[] Colours =
         { (153, 255, 255), (255, 155, 0), (51, 204, 255), (225, 155, 255), (102, 255, 204), (255, 204, 102), (0, 234, 83) };
+    /// <summary>Reactions such as Stellar-Conduct have slanted numbers that fade from white at the top to one of these at the bottom.</summary>
+    static readonly (int R, int G, int B)[] Fading = { (140, 250, 255), (190, 170, 250) };
+    /// <summary>How far slanted digits lean to the right, per pixel of height.</summary>
+    const double Slant = 0.25;
 
     readonly OcrEngine? _engine = OcrEngine.TryCreateFromLanguage(new Language("en-US")) ?? OcrEngine.TryCreateFromUserProfileLanguages();
 
@@ -40,6 +44,22 @@ sealed class HitReader
             // The two ways complement each other: whole lines read better on calm backgrounds, rows among bright effects.
             if (near >= 250 && near <= w * h / 6) Lines(dist, w, h, found);
             if (close >= 200) Rows(dist, w, h, found);
+        }
+        foreach (var c in Fading)
+        {
+            // Straightened up while reading, because slanted digits overlap.
+            int dr = 255 - c.R, dg = 255 - c.G, db = 255 - c.B; double len = dr * dr + dg * dg + db * db;
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                int sx = x + (int)Math.Round((h / 2 - y) * Slant);
+                if (sx < 0 || sx >= w) { dist[y * w + x] = 765; continue; }
+                int i = (Math.Min(f.Height - 1, (int)(y * 2 * f.Scale)) * f.Width + Math.Min(f.Width - 1, (int)(sx * 2 * f.Scale))) * 4;
+                int r = 255 - f.Data[i + 2], g = 255 - f.Data[i + 1], b = 255 - f.Data[i];
+                double k = Math.Clamp((r * dr + g * dg + b * db) / len, 0, 1);
+                dist[y * w + x] = (int)(Math.Abs(r - k * dr) + Math.Abs(g - k * dg) + Math.Abs(b - k * db));
+            }
+            Rows(dist, w, h, found);
         }
         // A cut-off copy of a number that was also read completely.
         return found.Where(n => !found.Any(m => m > n && m.ToString().Contains(n.ToString()))).ToList();

@@ -109,6 +109,8 @@ sealed class FightTracker
     {
         double dt = double.IsNaN(_lastUpdate) ? 0 : t - _lastUpdate;
         _lastUpdate = t;
+        // The bar of a dead boss does not come back this late. It is something yellow in the background, such as a torch.
+        if (Other && State == FightState.Fighting && bar is { Visible: true, Fraction: 0 } && t - _lastBar > 4) bar = BarReading.Hidden;
         if (AwaitingTime && (officialTime != null || t > _settleUntil || bar.Visible)) Settle(officialTime);
         // The HUD is back after the menu and a loading screen: this is the next attempt.
         if (_menu && State == FightState.Fighting && t - _lastHud > 1 && (bar.Visible || timer != null)) Finish(FightState.Aborted);

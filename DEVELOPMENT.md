@@ -45,7 +45,7 @@ over time, one file per attempt), `cache/` (boss HP, and a copy of the game's fo
 
 ## How it works
 
-1. `BarReader`: length of the red fill = current HP. The yellow "recent damage" trail is ignored.
+1. `BarReader`: length of the red fill = current HP. The yellow "recent damage" trail is ignored, and small things that cover a part of the fill are skipped.
 2. `HudOcr`: Windows' built-in OCR reads the timer (10x/s), boss name and `Lv.`.
 3. `BossDb`: name + level -> max HP, from lunaris.moe. One download per 42-day season, then cached.
    For Menacing (Lv. 100), lunaris.moe leaves out the extra HP of that difficulty, so those values are a list in `BossDb`. It needs new ones every season; without them
