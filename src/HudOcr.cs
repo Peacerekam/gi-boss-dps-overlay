@@ -39,7 +39,7 @@ sealed class HudOcr
         var title = all.Contains("complet") ? ResultTitle.Complete : all.Contains("failed") ? ResultTitle.Failed : ResultTitle.None;
         if (title != ResultTitle.Complete || boss == null) return (title, null);
 
-        string want = Letters(boss);
+        string want = Letters(boss.Split(':')[0]);   // the rest of a long name can be on the next line
         var row = lines.FirstOrDefault(l => Letters(l.Text).Contains(want));
         if (row == null) return (title, null);
         double y = row.Words.Average(w => w.BoundingRect.Y + w.BoundingRect.Height / 2);

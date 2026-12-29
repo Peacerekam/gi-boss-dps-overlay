@@ -85,8 +85,7 @@ sealed class BossDb
         foreach (var cfg in level.GetProperty("levelConfigs").EnumerateArray())
         {
             if (!cfg.TryGetProperty("monsterStats", out var st) || !st.TryGetProperty("hp", out var hp)) continue;
-            // "Chimeric Shellspinner: Immutable Chitin" -> the HUD only shows the part before the colon.
-            string name = cfg.GetProperty("enLevelName").GetString()!.Split(':')[0].Trim();
+            string name = HudName(cfg.GetProperty("enLevelName").GetString()!);
             db.Bosses.Add(new(name, level.GetProperty("monsterLevel").GetInt32(), Math.Round(hp.GetDouble())));
         }
         if (db.Bosses.Count == 0) throw new InvalidDataException($"No boss data in season {season}.");
@@ -94,6 +93,13 @@ sealed class BossDb
         await File.WriteAllTextAsync(path, JsonSerializer.Serialize(db.Bosses, new JsonSerializerOptions { WriteIndented = true }));
         return db;
     }
+
+    /// <summary>
+    /// The name above the HP bar leaves out the variant: "Chimeric Shellspinner: Immutable Chitin" is just "Chimeric Shellspinner".
+    /// If the name itself has a colon, the variant is after a dash: "Secret Source Automaton: Overseer Device - Swift Strike".
+    /// </summary>
+    internal static string HudName(string levelName) =>
+        System.Text.RegularExpressions.Regex.Match(levelName, @"^[^:]*(:.*(?= [-\u2013\u2014] ))?").Value.Trim();
 
     /// <summary>Fuzzy-matches an OCR'd name; tolerates a few misread characters.</summary>
     public string? MatchName(string ocr) => Closest(ocr, Bosses.Select(b => b.Name).Distinct(), 0.7);
