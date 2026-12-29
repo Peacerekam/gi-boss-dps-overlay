@@ -28,7 +28,7 @@ sealed class GameHud
         public (int X, int Y, int W, int H) In(int clientW, int clientH) => left ? Area.InLeft(clientW, clientH) : Area.In(clientW, clientH);
     }
 
-    // To the right of the HP bar, like "Lv. 110" on its left.
+    // To the right of the HP bar, like "Lv. 110" on its left. Leaves room for the wider kind of bar.
     readonly TextBlock _hp = T(24, Soft);
     // On both sides of the countdown, or in the middle below its place when there is none.
     readonly TextBlock _dps = T(32, White), _clear = T(32, White), _middle = T(32, White);
@@ -46,7 +46,7 @@ sealed class GameHud
     public GameHud()
     {
         _hp.VerticalAlignment = VerticalAlignment.Center;
-        _hpPiece = new(new(1592, 96, 300, 38), false, Shadow(_hp));
+        _hpPiece = new(new(1616, 96, 300, 38), false, Shadow(_hp));
         _dpsPiece = new(new(1134 - Plate, 184, Plate, 60), false, PlateOf(_dps));
         _clearPiece = new(new(1426, 184, Plate, 60), false, PlateOf(_clear));
         _middlePiece = new(new(1280 - Plate / 2, 246, Plate, 60), false, PlateOf(_middle));
