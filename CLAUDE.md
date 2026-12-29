@@ -14,6 +14,8 @@ C#/WPF overlay that shows DPS in Genshin's Stygian Onslaught (the main focus) an
 
 A Stygian fight has a countdown and a name + level from the current season (`BossDb`). Anything else is an "other" fight (`Boss.Other`, `FightTracker.Other`): max HP from `MonsterTable`, picked or estimated by `HpEstimator` from damage numbers.
 
+A finished fight goes to `RunLog` (row in `runs.csv`, `Timeline` in `runs/`). The Runs tab shows it in `RunDetails` and `RunChart`, with `Rotations` worked out when a run is opened, so changes to that also apply to old runs.
+
 ## Build and test
 
 Needs the .NET 11 SDK, ffmpeg in PATH (replay only) and Windows' English OCR language.
@@ -23,9 +25,10 @@ Needs the .NET 11 SDK, ffmpeg in PATH (replay only) and Windows' English OCR lan
 
 - It is a windowed app, so without a pipe it prints nothing.
 - A running overlay locks `bin/out`. Ask the user to quit it, or build to a temp folder with `-o`; don't kill it.
-- `bin/out` also holds the user's `config.json` and `runs.csv`. Never delete it wholesale.
+- `bin/out` also holds the user's `config.json`, `runs.csv` and `runs/`. Never delete it wholesale.
 - Replay runs the same pipeline as live, so there are no other tests: replay several recordings after any change to reading or tracking code, and compare clear times with the game's results screen.
 - To debug a misread, add `--csv out.csv` (every reading, per frame) and compare it with frames extracted by ffmpeg. GPU decoding (`-hwaccel cuda`) needs `-threads 1` before `-i`.
+- After changes to `Rotations`: replay with `--save` into a test build, then `--rotations <files>` shows the starts found with and without character swaps. The two should roughly agree.
 - Replay does not cover screen capture or the overlay window. `--window "<title>"` runs the live path on any window, such as a video player.
 
 ## Reading the HUD

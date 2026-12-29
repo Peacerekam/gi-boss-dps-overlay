@@ -14,7 +14,15 @@ static class Program
         if (Opt("--replay") is string file)
         {
             Console.OutputEncoding = System.Text.Encoding.UTF8;
-            Replay.Run(file, int.Parse(Opt("--height") ?? "1440"), double.Parse(Opt("--start") ?? "0", System.Globalization.CultureInfo.InvariantCulture), Opt("--csv"), cache).GetAwaiter().GetResult();
+            Replay.Run(file, int.Parse(Opt("--height") ?? "1440"), double.Parse(Opt("--start") ?? "0", System.Globalization.CultureInfo.InvariantCulture), Opt("--csv"), cache, args.Contains("--save")).GetAwaiter().GetResult();
+            return 0;
+        }
+
+        if (Opt("--rotations") != null)
+        {
+            Console.OutputEncoding = System.Text.Encoding.UTF8;
+            foreach (string f in args.SkipWhile(a => a != "--rotations").Skip(1))
+                if (RunLog.Read(f) is { } run) Console.WriteLine($"{Path.GetFileNameWithoutExtension(f)}\n  {Rotations.Find(run)}\n  {Rotations.Find(run.WithoutSwaps())}");
             return 0;
         }
 

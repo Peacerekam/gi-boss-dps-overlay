@@ -27,14 +27,14 @@ static class Replay
         }
     }
 
-    public static async Task Run(string file, int height, double start, string? csv, string cacheDir)
+    public static async Task Run(string file, int height, double start, string? csv, string cacheDir, bool save)
     {
         // Stygian Onslaught did not exist yet in older recordings.
         var recorded = File.GetLastWriteTime(file);
         var db = recorded < BossDb.FirstStart ? new BossDb(0) : await BossDb.LoadAsync(BossDb.SeasonAt(recorded), cacheDir, Config.Load().HpOverrides);
         var pipe = new Pipeline(null, wait: true) { Db = db, Recorded = recorded, Overrides = () => Config.Load().HpOverrides, WatchResults = () => csv != null };
         var log = csv == null ? null : new StreamWriter(csv);
-        log?.WriteLine("t,visible,raw,timer,state,elapsed,frac,winrate,name,level,boss,view");
+        log?.WriteLine("t,visible,raw,timer,state,elapsed,frac,winrate,name,level,boss,view,slot");
         double t0 = 0;
         string name = Path.GetFileNameWithoutExtension(file);
         pipe.Tracker.Started += () => t0 = _t;
@@ -42,6 +42,7 @@ static class Replay
         {
             var k = pipe.Tracker;
             var b = pipe.Boss;
+            if (save) RunLog.Add(k, b, recorded.AddSeconds(_t));
             Console.WriteLine($"{name,-10} start {Num.Dec(t0),6} s  {(b == null ? $"? ('{pipe.RawName}')" : $"{b.Name} Lv.{b.Level}"),-36} {k.State,-9} {k.Elapsed,4:0} s  dealt {Num.Dec(k.DealtFraction * 100),5} %  avg DPS {(b is not { MaxHp: > 0 } ? "?" : (b.Approx ? "~" : "") + Num.Int(k.AverageRate * b.MaxHp)),9}{(b is { Other: true } ? $"  max HP {(b.MaxHp > 0 ? (b.Approx ? "~" : "") + Num.Int(b.MaxHp) : "?")}" : "")}");
         };
         var sw = Stopwatch.StartNew(); int n = 0; double proc = 0;
@@ -52,10 +53,10 @@ static class Replay
         {
             _t = t;
             double a = sw.Elapsed.TotalMilliseconds;
-            pipe.Process(Cut(image, Region.Hud), t, () => Cut(image, Region.Results), () => Cut(image, Region.Field), () => Cut(image, Region.Close));
+            pipe.Process(Cut(image, Region.Hud), t, () => Cut(image, Region.Results), () => Cut(image, Region.Field), () => Cut(image, Region.Close), () => Cut(image, Region.Party));
             proc += sw.Elapsed.TotalMilliseconds - a; n++;
             var k = pipe.Tracker;
-            log?.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{t:0.00},{(pipe.Bar.Visible ? 1 : 0)},{pipe.Bar.Fraction:0.0000},{pipe.Timer},{k.State},{k.Elapsed:0.00},{k.Fraction:0.0000},{k.WindowRate:0.00000},{pipe.RawName.Replace(',', ' ')},{pipe.RawLevel},{pipe.Boss?.Key},{pipe.View}"));
+            log?.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{t:0.00},{(pipe.Bar.Visible ? 1 : 0)},{pipe.Bar.Fraction:0.0000},{pipe.Timer},{k.State},{k.Elapsed:0.00},{k.Fraction:0.0000},{k.WindowRate:0.00000},{pipe.RawName.Replace(',', ' ')},{pipe.RawLevel},{pipe.Boss?.Key},{pipe.View},{pipe.Slot}"));
         }
         pipe.Tracker.Flush();
         log?.Dispose();

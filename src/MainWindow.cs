@@ -9,17 +9,17 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Data;
+using System.Windows.Input;
 using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Threading;
-using Microsoft.VisualBasic.FileIO;
 
 namespace StygianDps;
 
 /// <summary>The app itself: live DPS, past runs and every setting. The in-game overlay is optional and switched on from here.</summary>
 sealed class MainWindow : Window
 {
-    sealed record Run(string Date, string Boss, string Level, string Result, string Time, string Dealt, string Dps);
+    sealed record Run(string Id, string Date, string Boss, string Level, string Result, string Time, string Dealt, string Dps, string Hp);
 
     readonly Config _cfg; readonly Live _live; readonly Overlay _overlay;
     readonly DpsPanel _panel = new(alwaysFull: true);
@@ -32,7 +32,8 @@ sealed class MainWindow : Window
     readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap, Margin = new(0, 8, 0, 8) };
     readonly CheckBox _show = new() { Content = "Show overlay in game", VerticalAlignment = VerticalAlignment.Center };
     readonly List<Button> _move = new();   // one per tab that has it
-    readonly ListView _runs = new();
+    readonly ListView _runs = new() { SelectionMode = SelectionMode.Single };
+    readonly RunDetails _details; bool _detailsDue;
     readonly TextBlock _noRuns = new() { Text = "No runs yet. Each attempt is added here when it ends.", TextWrapping = TextWrapping.Wrap, Margin = new(0, 8, 0, 0) };
     readonly Button _clear = new() { Content = "Clear runs", HorizontalAlignment = HorizontalAlignment.Right };
     readonly StackPanel _confirm = new() { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Visibility = Visibility.Collapsed };
@@ -47,7 +48,8 @@ sealed class MainWindow : Window
     public MainWindow(Config cfg, Live live, Overlay overlay)
     {
         _cfg = cfg; _live = live; _overlay = overlay;
-        Title = "Stygian DPS"; MinWidth = 460; MinHeight = 420; Width = cfg.WindowWidth; Height = cfg.WindowHeight;
+        _details = new(cfg, SaveSoon, close: () => _runs.SelectedItem = null) { Visibility = Visibility.Collapsed };
+        Title = "Stygian DPS"; MinWidth = 500; MinHeight = 420; Width = cfg.WindowWidth; Height = cfg.WindowHeight;
 #pragma warning disable WPF0001   // the built-in Windows 11 look is still marked as experimental
         ThemeMode = ThemeMode.Dark;
 #pragma warning restore WPF0001
@@ -170,13 +172,10 @@ sealed class MainWindow : Window
 
     UIElement RunsPage()
     {
-        var grid = new GridView();
-        foreach (var (head, field) in new[] { ("Date", "Date"), ("Boss", "Boss"), ("Lv.", "Level"), ("Time", "Time"), ("Average DPS", "Dps"), ("Result", "Result"), ("Dealt", "Dealt") })
-            grid.Columns.Add(new GridViewColumn { Header = head, DisplayMemberBinding = new Binding(field) });
-        _runs.View = grid;
+        Table.Columns(_runs, ("Date", "Date"), ("Boss", "Boss"), ("Lv.", "Level"), ("Time", "Time"), ("Average DPS", "Dps"), ("Result", "Result"), ("Dealt", "Dealt"));
         AutomationProperties.SetName(_runs, "Runs");
         var open = new Button { Content = "Open runs.csv", Margin = new(0, 0, 8, 0) };
-        open.Click += (_, _) => Shell(Live.RunsFile); open.SetBinding(IsEnabledProperty, new Binding("IsEnabled") { Source = _clear });
+        open.Click += (_, _) => Shell(RunLog.CsvFile); open.SetBinding(IsEnabledProperty, new Binding("IsEnabled") { Source = _clear });
         var folder = new Button { Content = "Open folder" };
         folder.Click += (_, _) => Shell(AppContext.BaseDirectory);
         var yes = new Button { Content = "Clear", Margin = new(0, 0, 8, 0) };
@@ -189,8 +188,26 @@ sealed class MainWindow : Window
         var row = new DockPanel { Margin = new(0, 8, 0, 0) }; DockPanel.SetDock(_clear, Dock.Right); foreach (var e in new UIElement[] { files, _clear, _confirm }) row.Children.Add(e);
         var page = new DockPanel { Margin = new(0, 12, 0, 0) };
         DockPanel.SetDock(row, Dock.Bottom); DockPanel.SetDock(_noRuns, Dock.Top);
-        page.Children.Add(row); page.Children.Add(_noRuns); page.Children.Add(_runs);
+        page.Children.Add(row); page.Children.Add(_noRuns);
+        // Opening the details moves the list, which must not happen while text is being selected with the mouse.
+        _runs.SelectionChanged += (_, _) => { if (Mouse.LeftButton == MouseButtonState.Pressed) _detailsDue = true; else ShowDetails(); };
+        var both = new Grid();
+        both.RowDefinitions.Add(new()); both.RowDefinitions.Add(new() { Height = GridLength.Auto });
+        both.SizeChanged += (_, e) => _details.Fit(e.NewSize.Height);
+        Grid.SetRow(_details, 1);
+        both.Children.Add(_runs); both.Children.Add(_details);
+        page.Children.Add(both);
         return page;
+    }
+
+    void ShowDetails()
+    {
+        _detailsDue = false;
+        var r = _runs.SelectedItem as Run;
+        _details.Visibility = r != null ? Visibility.Visible : Visibility.Collapsed;
+        if (r == null) return;
+        _details.Show(RunLog.Load(r.Id), r.Hp);
+        Dispatcher.BeginInvoke(() => _runs.ScrollIntoView(r), DispatcherPriority.Loaded);   // the list has just become shorter
     }
 
     void AskClear(bool ask)
@@ -200,13 +217,11 @@ sealed class MainWindow : Window
         _clear.Visibility = ask ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    /// <summary>Goes to the Recycle Bin, so it can be undone. The next attempt starts a new file.</summary>
     static void ClearRuns()
     {
-        try { FileSystem.DeleteFile(Live.RunsFile, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin); }
-        catch (FileNotFoundException) { }
+        try { RunLog.Clear(); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or OperationCanceledException)
-        { MessageBox.Show("The runs could not be cleared. Is runs.csv open in another program?\n\n" + e.Message, "Stygian DPS"); }
+        { MessageBox.Show("The runs could not be cleared. Is runs.csv or a file in the runs folder open in another program?\n\n" + e.Message, "Stygian DPS"); }
     }
 
     UIElement SettingsPage()
@@ -255,6 +270,7 @@ sealed class MainWindow : Window
 
     void Refresh()
     {
+        if (_detailsDue && Mouse.LeftButton == MouseButtonState.Released) ShowDetails();
         if (_clock.Elapsed.TotalSeconds > _saveAt) { _saveAt = double.NaN; _cfg.Save(); }
         if (!IsVisible || WindowState == WindowState.Minimized || _live.Latest is not { } s) return;
 
@@ -273,7 +289,7 @@ sealed class MainWindow : Window
             ("Reading the game.", DpsPanel.Green);
 
         if (_live.Db is { } db && (db != _listed || _live.Others.Count != _listedOthers)) ListBosses(db);
-        var changed = File.GetLastWriteTimeUtc(Live.RunsFile);
+        var changed = File.GetLastWriteTimeUtc(RunLog.CsvFile);
         if (changed != _runsRead) { _runsRead = changed; ReadRuns(); }
     }
 
@@ -282,23 +298,24 @@ sealed class MainWindow : Window
         var rows = new List<Run>();
         try
         {
-            using var f = new StreamReader(new FileStream(Live.RunsFile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete), Encoding.UTF8);
+            using var f = new StreamReader(new FileStream(RunLog.CsvFile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete), Encoding.UTF8);
             f.ReadLine();
             while (f.ReadLine() is string line)
             {
                 var c = line.Split(';');
-                if (c.Length >= 8) rows.Add(new(c[0].Length >= 16 ? c[0][5..16] : c[0], c[1], c[2], c[3], c[4] + " s", c[5] + " %", c[7]));
+                if (c.Length >= 8) rows.Add(new(c[0], c[0].Length >= 16 ? c[0][5..16] : c[0], c[1], c[2], c[3], c[4] + " s", c[5] + " %", c[7], c[6]));
             }
         }
         catch (IOException) { }   // not there yet, or being written: the next change is picked up again
         rows.Reverse();
+        var picked = (_runs.SelectedItem as Run)?.Id;
         _runs.ItemsSource = rows;
+        _runs.SelectedItem = rows.FirstOrDefault(r => r.Id == picked);   // stays open when a new run is added
         _clear.IsEnabled = rows.Count > 0;
         AskClear(false);
         _noRuns.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         _runs.Visibility = rows.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
-        // Auto-sized columns only measure themselves once, so make them do it again.
-        foreach (var c in ((GridView)_runs.View).Columns) { c.Width = 0; c.Width = double.NaN; }
+        Table.Resize(_runs);
     }
 
     void ListBosses(BossDb db)

@@ -31,6 +31,9 @@ readonly record struct Region(int X, int Y, int W, int H)
     /// <summary>The round close button of the map and other full-screen menus.</summary>
     public static readonly Region Close = new(2418, 24, 80, 80);
 
+    /// <summary>The key numbers of the four party members, at the right edge.</summary>
+    public static readonly Region Party = new(2474, 340, 44, 420);
+
     /// <summary>Everything the pipeline ever looks at.</summary>
     public static readonly Region All = new(330, 0, 2200, 1240);
 

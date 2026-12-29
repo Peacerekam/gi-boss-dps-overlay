@@ -49,6 +49,8 @@ sealed class FightTracker
 
     readonly Queue<double> _recent = new();
     readonly List<(double T, double Frac)> _history = new();
+    readonly List<(double T, int Slot)> _swaps = new();   // who came onto the field when
+    int _slotRead; double _slotSince;
     double _lo, _hi;            // interval that must contain the video/wall time at which the countdown reaches 0
     bool _hasClock;
     double _lastUpdate = double.NaN, _lastHud = double.NegativeInfinity, _riseSince = double.NaN;
@@ -59,6 +61,26 @@ sealed class FightTracker
     double _settleUntil;
 
     public IReadOnlyList<(double T, double Frac)> History => _history;
+    /// <summary>The history together with the party slot on the field, 0 while it is not known.</summary>
+    public IEnumerable<(double T, double Frac, int Slot)> Points()
+    {
+        int i = -1;
+        foreach (var (t, frac) in _history)
+        {
+            while (i + 1 < _swaps.Count && _swaps[i + 1].T <= t) i++;
+            yield return (t, frac, i < 0 ? 0 : _swaps[i].Slot);
+        }
+    }
+
+    /// <summary>To be called during a fight with every reading of the party list.</summary>
+    /// <param name="slot">The character on the field, 1 to 4, or 0 if it could not be read.</param>
+    public void OnField(int slot)
+    {
+        if (slot == 0) return;
+        if (slot != _slotRead) { _slotRead = slot; _slotSince = Elapsed; return; }   // counts once it is read twice
+        if (_swaps.Count == 0 || _swaps[^1].Slot != slot) _swaps.Add((_slotSince, slot));
+    }
+
     /// <summary>Can exceed 1 if the boss healed.</summary>
     public double DealtFraction => Other ? _startFrac + _healed - Fraction : 1 - Fraction;
 
@@ -164,6 +186,7 @@ sealed class FightTracker
         Elapsed = Math.Max(0, _raw - _offset);
         var kept = _history.Where(h => h.T >= _offset).Select(h => (h.T - _offset, h.Frac)).ToList();
         _history.Clear(); _history.AddRange(kept);
+        for (int i = 0; i < _swaps.Count; i++) _swaps[i] = (_swaps[i].T - _offset, _swaps[i].Slot);
     }
 
     bool OtherEnded(double t, BarReading bar)
@@ -221,7 +244,7 @@ sealed class FightTracker
         _raw = timed ? Math.Clamp(TimeLimit - (Deadline - t), 0, TimeLimit) : 0;
         _offset = Other ? _raw : 0; _fullAt = _lastBarRaw = _zeroRaw = _raw; _lastBar = t; _startFrac = 1; _healed = 0;
         Fraction = 1; _left = 0; _sawZero = _menu = false; _zeroFrames = _dimFrames = 0; _riseSince = double.NaN;
-        _recent.Clear(); _history.Clear();
+        _recent.Clear(); _history.Clear(); _swaps.Clear(); _slotRead = 0;
         Started?.Invoke();
     }
 
@@ -256,7 +279,7 @@ sealed class FightTracker
         {
             _fullAt = _raw;
             // No damage yet, or misread while the bar was fading in. Later on, a full bar means the boss has healed.
-            if (Other && (DealtFraction <= 0 || Elapsed < 3)) { _offset = _raw; Elapsed = 0; _history.Clear(); _startFrac = 1; _healed = 0; }
+            if (Other && (DealtFraction <= 0 || Elapsed < 3)) { _offset = _raw; Elapsed = 0; _history.Clear(); _swaps.Clear(); _slotRead = 0; _startFrac = 1; _healed = 0; }
         }
         if (_recent.Count == 3 && (_history.Count == 0 || Elapsed - _history[^1].T >= 0.1)) _history.Add((Elapsed, Fraction));
     }

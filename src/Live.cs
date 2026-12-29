@@ -2,7 +2,6 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -19,7 +18,6 @@ sealed class Live
 {
     public volatile Snapshot? Latest;
     readonly Config _cfg;
-    public static readonly string RunsFile = Path.Combine(AppContext.BaseDirectory, "runs.csv");
     /// <summary>Boss list in use, or null until it is loaded.</summary>
     public volatile BossDb? Db;
     /// <summary>Bosses outside Stygian Onslaught met since the start.</summary>
@@ -57,8 +55,9 @@ sealed class Live
         var results = new Native.ScreenGrabber(Region.Results);
         var field = new Native.ScreenGrabber(Region.Field);
         var corner = new Native.ScreenGrabber(Region.Close);
+        var party = new Native.ScreenGrabber(Region.Party);
         var clock = Stopwatch.StartNew();
-        pipe.Tracker.Finished += () => LogRun(pipe);
+        pipe.Tracker.Finished += () => RunLog.Add(pipe.Tracker, pipe.Boss, DateTime.Now);
         Task<BossDb> load = BossDb.LoadAsync(BossDb.SeasonAt(DateTime.Now), _cache, _cfg.HpOverrides);
         double nextLoad = 0, ms = 0;
         IntPtr win = IntPtr.Zero;
@@ -91,7 +90,7 @@ sealed class Live
             {
                 var f = hud.Grab(o.X, o.Y, rc.R, rc.B);
                 if (f != null) pipe.Process(f, t, () => results.Grab(o.X, o.Y, rc.R, rc.B), () => Blank(field.Grab(o.X, o.Y, rc.R, rc.B), rc),
-                    () => corner.Grab(o.X, o.Y, rc.R, rc.B));
+                    () => corner.Grab(o.X, o.Y, rc.R, rc.B), () => party.Grab(o.X, o.Y, rc.R, rc.B));
             }
 
             var k = pipe.Tracker; var b = pipe.Boss;
@@ -125,18 +124,5 @@ sealed class Live
             if (Native.GetAncestor(Native.WindowFromPoint(new() { X = o.X + x + w / 2, Y = o.Y + y + h / 2 }), root) != win) return false;
         }
         return true;
-    }
-
-    void LogRun(Pipeline p)
-    {
-        var k = p.Tracker; var b = p.Boss;
-        if (k.DealtFraction <= 0) return;   // reset before doing any damage
-        string Hp(double share) => b is not { MaxHp: > 0 } ? "" : (b.Approx ? "~" : "") + Num.Int(share * b.MaxHp);
-        try
-        {
-            if (!File.Exists(RunsFile)) File.WriteAllText(RunsFile, "Date;Boss;Level;Result;Time [s];Damage dealt [%];Max HP;Average DPS\r\n", new UTF8Encoding(true));
-            File.AppendAllText(RunsFile, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss};{b?.Name ?? "?"};{b?.Level};{k.State};{k.Elapsed:0};{Num.Dec(k.DealtFraction * 100)};{Hp(1)};{Hp(k.AverageRate)}\r\n");
-        }
-        catch (IOException) { /* open in Excel: skip this row rather than crash mid-run */ }
     }
 }

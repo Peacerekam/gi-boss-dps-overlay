@@ -39,6 +39,8 @@ sealed class Pipeline
     string? _name;   // known even when the level is unreadable, e.g. because something covers it
     public BarReading Bar;
     public int? Timer;
+    /// <summary>Last reading of the party slot on the field, 0 if not known.</summary>
+    public int Slot;
 
     public GameView View { get; private set; }
     /// <summary>Keep looking at the results screen after a fight, to know when it closes.</summary>
@@ -47,7 +49,7 @@ sealed class Pipeline
 
     readonly HudOcr _ocr = new();
     readonly List<Boss> _votes = new();
-    double _nextTimer, _nextName, _nextResult;
+    double _nextTimer, _nextName, _nextResult, _nextParty;
 
     // Bosses without a countdown
     double _barSince = double.NaN, _barLast; int _untimedReads;
@@ -84,7 +86,8 @@ sealed class Pipeline
     /// <param name="results">Fetches the results-screen region; only called after a fight has ended.</param>
     /// <param name="field">Fetches the region with the damage numbers; only called while the max HP is not certain.</param>
     /// <param name="corner">Fetches the region with a menu's close button; only called when the bar has just gone away.</param>
-    public void Process(Frame f, double t, Func<Frame?> results, Func<Frame?> field, Func<Frame?> corner)
+    /// <param name="party">Fetches the key numbers of the party; only called during a fight.</param>
+    public void Process(Frame f, double t, Func<Frame?> results, Func<Frame?> field, Func<Frame?> corner, Func<Frame?> party)
     {
         bool fighting = Tracker.State == FightState.Fighting;
         // One boss keeps one kind of bar. The next one may have the other.
@@ -108,6 +111,11 @@ sealed class Pipeline
 
         View = Look(t, results);
         if (Tracker.State != FightState.Fighting) return;
+        if (t >= _nextParty || t < _nextParty - 1)
+        {
+            _nextParty = t + 0.095;
+            Tracker.OnField(Slot = party() is Frame p ? PartyReader.Read(p) : 0);
+        }
         if (Tracker.WantsMenu && corner() is Frame c && BarReader.IsMenu(c)) Tracker.MenuSeen();
         if (Bar.Visible && _votes.Count < 5 && t >= _nextName && Boss is not { Other: true }) Identify(f, t);
         if (Boss is { Unconfirmed: true } b) Measure(b, t, field);

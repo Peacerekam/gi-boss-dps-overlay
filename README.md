@@ -23,7 +23,9 @@ To get it back from the tray, double-click the icon or start the app again.
   - *In-game*: continues the game's own HUD in its font and colours. DPS and estimated clear time sit next to the countdown, boss
     HP next to the bar, and two more lines below the objectives. It dims and disappears together with the game's HUD, and adds the
     average DPS to the results screen. Its place and size are fixed.
-- **Runs**: past attempts from `runs.csv`. Clear runs moves that file to the Recycle Bin.
+- **Runs**: past attempts from `runs.csv`. Click one to see its DPS chart (average of the last 5, 10, 20 or any other number of seconds; point at it for the
+  exact numbers) and the DPS and damage of each rotation.
+  Text in the tables can be selected and copied; a double click selects a whole cell. Clear runs moves all of it to the Recycle Bin.
 - **Settings**: overlay size, opacity and hiding from recordings, boss max HP, screenshots per second, game window title.
 
 Closing the window closes the app. The fight is still read while you click around in another window, as long as nothing is in
@@ -31,7 +33,8 @@ front of the boss HP bar.
 
 Optional shortcuts (can be switched off in Settings): Ctrl+Alt+M move the overlay, Ctrl+Alt+H show / hide it, Ctrl+Alt+Q close the app.
 
-Next to the exe: `config.json` (all settings), `runs.csv` (one row per attempt), `cache/` (boss HP).
+Next to the exe: `config.json` (all settings), `runs.csv` (one row per attempt), `runs/` (boss HP and active character
+over time, one file per attempt), `cache/` (boss HP).
 
 ## How it works
 
@@ -45,6 +48,9 @@ Next to the exe: `config.json` (all settings), `runs.csv` (one row per attempt),
 
 5. `GameView` (from `Pipeline`): whether the game shows a fight, the pause menu or the results screen, for the in-game look.
    `Overlay` shows either `DpsPanel` or the pieces of `GameHud`, each in a small window of its own. `Readout` has the numbers for both.
+6. `Rotations`: a rotation starts when the main damage dealer (whoever is on the field longest) leaves for a while so the supports can
+   set up again, and the DPS drops. `PartyReader` sees who is on the field from the key numbers next to the party. Among all
+   possible starts, the most evenly spaced ones win, with a mild preference for about 20 s.
 
 ## Other bosses
 
@@ -64,7 +70,8 @@ Next to the exe: `config.json` (all settings), `runs.csv` (one row per attempt),
     bin/out/StygianDps.exe --replay "C:\path\to\recording.mp4" | Out-Host   # results per attempt (Git Bash: | cat)
     bin/out/StygianDps.exe --window "Some Player Title"                        # live overlay on any window
 
-`--csv out.csv` writes every reading, `--start 280` skips ahead, `--height 1080` simulates a lower resolution.
+`--save` adds the attempts to the Runs tab of that build. `--rotations bin/out/runs/*.csv` prints the rotations of saved runs, with and without
+the help of character swaps. `--csv out.csv` writes every reading, `--start 280` skips ahead, `--height 1080` simulates a lower resolution.
 
 ## Limits
 
@@ -75,6 +82,9 @@ Next to the exe: `config.json` (all settings), `runs.csv` (one row per attempt),
 - The in-game look was only checked on 16:9. On wider windows it expects the objectives at the left edge. Quests with long texts can
   reach into its lines in the open world.
 - Outside Stygian there is no results screen to read, so "cleared" is a guess: the bar went away below 15 % HP and no menu (e.g. the map) was opened just then. Otherwise it says "ended".
+- Rotations are an estimate. The first one includes any wait before the boss can be hit, and the last one is cut off by the end of the fight.
+  Without a readable party list (fewer than four characters, a controller, something in front of it) only the DPS is left to go by,
+  starts can be about 5 s off, and irregular damage without any real rotation can look like one. Teams without one clear main damage dealer have not been checked.
 - Damage into shields does not move the HP bar, so it is not counted.
 - Time limits of 120 s and 600 s are recognised, from the timer itself. If the overlay is started with under 2 minutes left
   on a 600 s fight, it will assume 120 s.
