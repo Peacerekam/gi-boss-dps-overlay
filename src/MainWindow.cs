@@ -25,7 +25,7 @@ sealed class MainWindow : Window
     readonly DpsPanel _panel = new(alwaysFull: true);
     readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap, Margin = new(0, 8, 0, 8) };
     readonly CheckBox _show = new() { Content = "Show overlay in game", VerticalAlignment = VerticalAlignment.Center };
-    readonly Button _move = new() { MinWidth = 120 };
+    readonly List<Button> _move = new();   // one per tab that has it
     readonly ListView _runs = new();
     readonly TextBlock _noRuns = new() { Text = "No runs yet. Each attempt is added here when it ends.", TextWrapping = TextWrapping.Wrap, Margin = new(0, 8, 0, 0) };
     readonly Button _clear = new() { Content = "Clear runs", HorizontalAlignment = HorizontalAlignment.Right };
@@ -41,7 +41,7 @@ sealed class MainWindow : Window
     public MainWindow(Config cfg, Live live, Overlay overlay)
     {
         _cfg = cfg; _live = live; _overlay = overlay;
-        Title = "Stygian DPS"; MinWidth = 360; MinHeight = 420; Width = cfg.WindowWidth; Height = cfg.WindowHeight;
+        Title = "Stygian DPS"; MinWidth = 460; MinHeight = 420; Width = cfg.WindowWidth; Height = cfg.WindowHeight;
 #pragma warning disable WPF0001   // the built-in Windows 11 look is still marked as experimental
         ThemeMode = ThemeMode.Dark;
 #pragma warning restore WPF0001
@@ -106,13 +106,36 @@ sealed class MainWindow : Window
     UIElement LivePage()
     {
         OnToggle(_show, on => { if (on == _cfg.ShowOverlay) return; _cfg.ShowOverlay = on; if (!on && _overlay.Moving) _overlay.ToggleMove(); SaveSoon(); });
-        _move.Click += (_, _) => _overlay.ToggleMove();
-        var row = new DockPanel(); DockPanel.SetDock(_move, Dock.Right); row.Children.Add(_move); row.Children.Add(_show);
+        var place = new StackPanel { Orientation = Orientation.Horizontal };
+        var reset = ResetPosition(); reset.Margin = new(8, 0, 0, 0);
+        place.Children.Add(MoveButton()); place.Children.Add(reset);
+        var row = new DockPanel(); DockPanel.SetDock(place, Dock.Right); row.Children.Add(place); row.Children.Add(_show);
         var bottom = new StackPanel(); bottom.Children.Add(_status); bottom.Children.Add(row);
         var page = new DockPanel { Margin = new(0, 12, 0, 0) };
         DockPanel.SetDock(bottom, Dock.Bottom); page.Children.Add(bottom);
         page.Children.Add(new Viewbox { Child = _panel, VerticalAlignment = VerticalAlignment.Top });   // grows with the window
         return page;
+    }
+
+    Button MoveButton()
+    {
+        var b = new Button { MinWidth = 120 };
+        b.Click += (_, _) => _overlay.ToggleMove();
+        _move.Add(b);
+        return b;
+    }
+
+    Button ResetPosition() => Button("Reset position", () =>
+    {
+        if (_overlay.Moving) _overlay.ToggleMove();
+        var d = new Config(); (_cfg.X, _cfg.Y) = (d.X, d.Y); SaveSoon();
+    });
+
+    static Button Button(string text, Action click)
+    {
+        var b = new Button { Content = text };
+        b.Click += (_, _) => click();
+        return b;
     }
 
     UIElement RunsPage()
@@ -160,12 +183,13 @@ sealed class MainWindow : Window
     {
         var p = new StackPanel { Margin = new(0, 4, 12, 0) };
         p.Children.Add(Head("Overlay"));
-        p.Children.Add(Slide("Size", 0.6, 2.5, 0.05, _cfg.Size, v => $"{Num.Dec(v * 100, 0)} %", v => _cfg.Size = v));
-        p.Children.Add(Slide("Opacity", 0.3, 1, 0.01, _cfg.Opacity, v => $"{Num.Dec(v * 100, 0)} %", v => _cfg.Opacity = v));
+        p.Children.Add(Slide("Size", 0.6, 2.5, 0.05, _cfg.Size, v => $"{Num.Dec(v * 100, 0)} %", v => _cfg.Size = v, out var size));
+        p.Children.Add(Slide("Opacity", 0.3, 1, 0.01, _cfg.Opacity, v => $"{Num.Dec(v * 100, 0)} %", v => _cfg.Opacity = v, out var opacity));
         p.Children.Add(Check("Hide the overlay from recordings and screenshots", _cfg.HideFromRecordings, v => _cfg.HideFromRecordings = v));
-        var reset = new Button { Content = "Reset overlay position", Margin = new(0, 6, 0, 0) };
-        reset.Click += (_, _) => { if (_overlay.Moving) _overlay.ToggleMove(); var d = new Config(); (_cfg.X, _cfg.Y) = (d.X, d.Y); SaveSoon(); };
-        p.Children.Add(reset);
+        var look = new WrapPanel();
+        foreach (var b in new[] { MoveButton(), ResetPosition(), Button("Reset size and opacity", () => { var d = new Config(); size.Value = d.Size; opacity.Value = d.Opacity; }) })
+        { b.Margin = new(0, 6, 8, 0); look.Children.Add(b); }
+        p.Children.Add(look);
 
         p.Children.Add(Head("Boss max HP"));
         p.Children.Add(Hint("Comes from lunaris.moe. Change it only if it is wrong for a boss."));
@@ -178,7 +202,7 @@ sealed class MainWindow : Window
         p.Children.Add(row); p.Children.Add(_hpInfo);
 
         p.Children.Add(Head("Reading the game"));
-        p.Children.Add(Slide("Screenshots per second", 5, 60, 1, _cfg.CaptureFps, v => $"{v:0}", v => _cfg.CaptureFps = (int)v));
+        p.Children.Add(Slide("Screenshots per second", 5, 60, 1, _cfg.CaptureFps, v => $"{v:0}", v => _cfg.CaptureFps = (int)v, out _));
         var titles = new TextBox { Text = string.Join("; ", _cfg.WindowTitles), Margin = new(0, 2, 0, 0) };
         AutomationProperties.SetName(titles, "Game window title");
         titles.LostFocus += (_, _) =>
@@ -203,8 +227,7 @@ sealed class MainWindow : Window
 
         _panel.Update(s, s.Error ?? "");
         _show.IsChecked = _cfg.ShowOverlay;
-        _move.Content = _overlay.Moving ? "Done moving" : "Move overlay";
-        _move.IsEnabled = s.GameFound || _overlay.Moving;
+        foreach (var b in _move) { b.Content = _overlay.Moving ? "Done moving" : "Move overlay"; b.IsEnabled = s.GameFound || _overlay.Moving; }
         (_status.Text, _status.Foreground) =
             !s.GameFound ? ("Waiting for Genshin Impact. Run it in borderless or windowed mode.", DpsPanel.Gold) :
             _overlay.Moving ? ("Drag the overlay in the game, then click Done moving.", DpsPanel.Gold) :
@@ -306,7 +329,7 @@ sealed class MainWindow : Window
         c.Unchecked += (_, _) => set(false);
     }
 
-    UIElement Slide(string text, double min, double max, double step, double value, Func<double, string> show, Action<double> set)
+    UIElement Slide(string text, double min, double max, double step, double value, Func<double, string> show, Action<double> set, out Slider slider)
     {
         var g = new Grid { Margin = new(0, 2, 0, 2) };
         foreach (var w in new[] { new GridLength(150), new GridLength(1, GridUnitType.Star), new GridLength(52) }) g.ColumnDefinitions.Add(new() { Width = w });
@@ -314,6 +337,7 @@ sealed class MainWindow : Window
         var s = new Slider { Minimum = min, Maximum = max, TickFrequency = step, SmallChange = step, LargeChange = step * 5, IsSnapToTickEnabled = true, Value = value, VerticalAlignment = VerticalAlignment.Center };
         var v = new TextBlock { Text = show(value), VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
         AutomationProperties.SetName(s, text);
+        slider = s;
         s.ValueChanged += (_, e) => { double r = Math.Round(e.NewValue, 3); set(r); v.Text = show(r); SaveSoon(); };
         Grid.SetColumn(s, 1); Grid.SetColumn(v, 2);
         g.Children.Add(label); g.Children.Add(s); g.Children.Add(v);
