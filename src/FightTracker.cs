@@ -4,7 +4,8 @@ using System.Linq;
 
 namespace StygianDps;
 
-enum FightState { Idle, Fighting, Cleared, TimedOut, Failed, Aborted }
+/// <summary>Ended: a boss outside Stygian Onslaught went away, but it is not known to be dead.</summary>
+enum FightState { Idle, Fighting, Cleared, TimedOut, Failed, Aborted, Ended }
 
 /// <summary>Title of the screen shown after a fight.</summary>
 enum ResultTitle { None, Complete, Failed }
@@ -13,6 +14,8 @@ enum ResultTitle { None, Complete, Failed }
 /// Turns noisy per-frame readings into one fight. Time comes from the in-game countdown rather than wall time,
 /// so results line up with the clear time the game reports. All damage is derived from HP lost, which means the
 /// total stays correct even if the overlay is started mid-fight or the bar is hidden for a while.
+/// Fights outside Stygian Onslaught ("other") have no results screen, and often no countdown. They last from the first
+/// damage until the bar goes away.
 /// </summary>
 sealed class FightTracker
 {
@@ -32,6 +35,17 @@ sealed class FightTracker
     public bool AwaitingTime { get; private set; }
     /// <summary>Finished fires once per fight, when nothing about its result will change any more.</summary>
     public event Action? Started, Finished;
+    /// <summary>A fight that started without a countdown turns out to have one.</summary>
+    public event Action? CountdownFound;
+
+    /// <summary>Not a Stygian Onslaught fight.</summary>
+    public bool Other { get; private set; }
+    /// <summary>There is a countdown. Without one, time is wall time.</summary>
+    public bool Timed { get; private set; }
+
+    double _raw, _offset, _fullAt;            // elapsed since the countdown or the bar started, and where the fight starts in that
+    double _startFrac = 1, _healed;           // needed for other fights that are joined late or have several phases
+    double _lastBar, _lastBarRaw, _zeroRaw;
 
     readonly Queue<double> _recent = new();
     readonly List<(double T, double Frac)> _history = new();
@@ -44,7 +58,8 @@ sealed class FightTracker
     double _settleUntil;
 
     public IReadOnlyList<(double T, double Frac)> History => _history;
-    public double DealtFraction => 1 - Fraction;
+    /// <summary>Can exceed 1 if the boss healed.</summary>
+    public double DealtFraction => Other ? _startFrac + _healed - Fraction : 1 - Fraction;
 
     /// <summary>Fraction of max HP per second since the fight started.</summary>
     public double AverageRate => Elapsed > 0.5 ? DealtFraction / Elapsed : 0;
@@ -66,7 +81,8 @@ sealed class FightTracker
     }
 
     /// <param name="dimmed">The bar is still in place but darkened: the Continue / Retry / Abandon menu is open.</param>
-    public void Update(double t, BarReading bar, int? timer, bool dimmed, ResultTitle title, int? officialTime)
+    /// <param name="untimedBoss">A boss with a readable name and level is there, and no countdown.</param>
+    public void Update(double t, BarReading bar, int? timer, bool dimmed, ResultTitle title, int? officialTime, bool untimedBoss)
     {
         double dt = double.IsNaN(_lastUpdate) ? 0 : t - _lastUpdate;
         _lastUpdate = t;
@@ -78,9 +94,18 @@ sealed class FightTracker
 
         if (State != FightState.Fighting)
         {
-            // Needs both a bar and a countdown, so other bosses' bars or stray red pixels never start a fight.
-            if (!(bar.Visible && timer != null && _hasClock)) return;
-            Begin();
+            // Needs more than a bar, so stray red pixels never start a fight.
+            if (bar.Visible && timer != null && _hasClock) Begin(t, timed: true);
+            else if (bar.Visible && untimedBoss) Begin(t, timed: false);
+            else return;
+        }
+        else if (!Timed && _hasClock)
+        {
+            // There is a countdown after all, it just could not be read at first. Carry on with it.
+            double shift = Math.Clamp(TimeLimit - (Deadline - t), 0, TimeLimit) - _raw;
+            _raw += shift; _offset += shift; _fullAt += shift; _lastBarRaw += shift; _zeroRaw += shift;
+            Timed = true;
+            CountdownFound?.Invoke();
         }
 
         // Alt-tabbing leaves a hole in what we saw; that says nothing about the HUD having disappeared.
@@ -92,9 +117,15 @@ sealed class FightTracker
             // The game is paused while the menu is open, so push the end of the countdown back by the same amount.
             _menu = true; _lastHud = t; _lo += dt; _hi += dt;
         }
-        else if (_hasClock && t - _lastHud < 0.05) Elapsed = Math.Clamp(TimeLimit - (Deadline - t), 0, TimeLimit);
+        else if (Timed && _hasClock && t - _lastHud < 0.05) _raw = Math.Clamp(TimeLimit - (Deadline - t), 0, TimeLimit);
+        // A longer gap than a burst cutscene is a menu, which pauses the game.
+        else if (!Timed && bar.Visible && t - _lastBar < 4) _raw += t - _lastBar;
+        if (Other && OtherEnded(t, bar)) return;
+        if (bar.Visible) { _lastBar = t; _lastBarRaw = _raw; }
+        Elapsed = Math.Max(0, _raw - _offset);
 
         if (bar.Visible) UpdateHp(t, bar.Fraction);
+        if (Other) return;
 
         double gone = t - _lastHud;
         AwaitingResult = gone > 0.4;
@@ -109,6 +140,32 @@ sealed class FightTracker
     }
 
     double Deadline => (_lo + _hi) / 2;
+
+    /// <summary>To be called during a fight, once the boss turns out not to be a Stygian one.</summary>
+    public void SetOther()
+    {
+        if (Other) return;
+        Other = true; _offset = _fullAt; AwaitingResult = false;
+        Elapsed = Math.Max(0, _raw - _offset);
+        var kept = _history.Where(h => h.T >= _offset).Select(h => (h.T - _offset, h.Frac)).ToList();
+        _history.Clear(); _history.AddRange(kept);
+    }
+
+    bool OtherEnded(double t, BarReading bar)
+    {
+        double gone = t - _lastBar;
+        if (bar.Visible)
+        {
+            // A full bar after a nearly empty one: the next boss, or the next phase as a fight of its own.
+            if (!(_sawZero && bar.Fraction > 0.5 || gone > 0.5 && Fraction < 0.5 && bar.Fraction > 0.97)) return false;
+            Finish(FightState.Cleared);
+            return true;
+        }
+        if (gone < (_sawZero ? 1 : 6)) return false;
+        // In the Abyss the countdown goes on after a kill. Anywhere else the boss may also just have been left alone.
+        Finish(_sawZero || Fraction < 0.15 || Timed && t - _lastHud < 1 ? FightState.Cleared : FightState.Ended);
+        return true;
+    }
 
     void UpdateClock(double t, int r)
     {
@@ -130,15 +187,24 @@ sealed class FightTracker
         _clockMismatch++;
         if (_clockMismatch < 3 || _hasClock && t - _mismatchSince < 1.3) return;
 
-        if (_hasClock && r > LastTimer + 3 && State == FightState.Fighting) Finish(FightState.Aborted);   // counting from the top again
+        if (_hasClock && r > LastTimer + 3 && State == FightState.Fighting)   // counting from the top again
+        {
+            if (Other && DealtFraction <= 0) State = FightState.Idle; else Finish(FightState.Aborted);
+        }
         _lo = lo; _hi = hi; _hasClock = true; _clockMismatch = 0;
-        TimeLimit = r > ShortLimit ? LongLimit : ShortLimit;
+        if (State != FightState.Fighting || !Timed || r > TimeLimit) TimeLimit = r > ShortLimit ? LongLimit : ShortLimit;
         LastTimer = _prevTimer = r;
     }
 
-    void Begin()
+    /// <summary>Starts over as a Stygian fight.</summary>
+    public void RestartAsStygian() => Begin(_lastUpdate, timed: true);
+
+    void Begin(double t, bool timed)
     {
         State = FightState.Fighting;
+        Timed = timed; Other = !timed;
+        _raw = timed ? Math.Clamp(TimeLimit - (Deadline - t), 0, TimeLimit) : 0;
+        _offset = Other ? _raw : 0; _fullAt = _lastBarRaw = _zeroRaw = _raw; _lastBar = t; _startFrac = 1; _healed = 0;
         Fraction = 1; _sawZero = _menu = false; _zeroFrames = _dimFrames = 0; _riseSince = double.NaN;
         _recent.Clear(); _history.Clear();
         Started?.Invoke();
@@ -146,8 +212,15 @@ sealed class FightTracker
 
     void UpdateHp(double t, double raw)
     {
+        // Yellow effects over the bar look like the trail of a dead boss, and there is no results screen to tell.
+        if (Other && raw == 0 && Fraction >= 0.25) return;
         _zeroFrames = raw == 0 ? _zeroFrames + 1 : 0;
-        if (_zeroFrames >= 2 && Fraction < 0.25) { _sawZero = true; Fraction = 0; }
+        if (_zeroFrames >= 2 && Fraction < 0.25)
+        {
+            if (!_sawZero) _zeroRaw = _raw;
+            _sawZero = true; Fraction = 0;
+        }
+        bool first = _history.Count == 0 && _recent.Count == 2 && Fraction == 1;
 
         _recent.Enqueue(raw);
         if (_recent.Count > 3) _recent.Dequeue();
@@ -159,18 +232,35 @@ sealed class FightTracker
             {
                 // HP going up is either a glitch that made us read too low, or real healing. Require it to last.
                 if (double.IsNaN(_riseSince)) _riseSince = t;
-                else if (t - _riseSince > 0.5) { Fraction = med; _riseSince = double.NaN; }
+                else if (t - _riseSince > 0.5) { if (Other) Healed(med); Fraction = med; _riseSince = double.NaN; }
             }
             else _riseSince = double.NaN;
         }
+        if (first && Fraction < 0.97) { _startFrac = Fraction; _fullAt = _raw; }   // joined late
+        if (Fraction > 0.999)
+        {
+            _fullAt = _raw;
+            // No damage yet, or misread while the bar was fading in. Later on, a full bar means the boss has healed.
+            if (Other && (DealtFraction <= 0 || Elapsed < 3)) { _offset = _raw; Elapsed = 0; _history.Clear(); _startFrac = 1; _healed = 0; }
+        }
         if (_recent.Count == 3 && (_history.Count == 0 || Elapsed - _history[^1].T >= 0.1)) _history.Add((Elapsed, Fraction));
+    }
+
+    /// <summary>Damage numbers can cover the bar for a second or two, so a rise back to where it just was is no healing.</summary>
+    void Healed(double now)
+    {
+        int i = _history.FindIndex(h => h.T > Elapsed - 4);
+        double before = i < 0 ? Fraction : _history.Skip(i).Max(h => h.Frac);
+        _healed += Math.Max(0, now - Math.Max(before, Fraction));
+        for (; i >= 0 && i < _history.Count; i++) _history[i] = (_history[i].T, Math.Max(_history[i].Frac, Math.Min(now, before)));
     }
 
     void Finish(FightState result, bool wait = false)
     {
         State = result;
         AwaitingResult = false;
-        Elapsed = TimeLimit - LastTimer;   // the game's own definition of clear time
+        // The countdown's whole seconds are the game's own definition of clear time.
+        Elapsed = Other ? Math.Max(0, (_sawZero ? _zeroRaw : _lastBarRaw) - _offset) : TimeLimit - LastTimer;
         if (result == FightState.Cleared) Fraction = 0;
         EndHistory();
         _hasClock = false; _prevTimer = -1;
@@ -190,6 +280,7 @@ sealed class FightTracker
     {
         if (AwaitingTime) Settle(null);
         else if (_menu && State == FightState.Fighting) Finish(FightState.Aborted);
+        else if (Other && State == FightState.Fighting) Finish(Fraction < 0.15 ? FightState.Cleared : FightState.Ended);
     }
 
     /// <summary>

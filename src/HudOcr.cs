@@ -20,7 +20,7 @@ sealed class HudOcr
     {
         // The timer is white and turns red near the end; the red channel is bright in both cases.
         string t = Ocr(f, Region.Timer, redOnly: true, lo: 165, hi: 245);
-        t = Digits(t).Replace('.', ':').Replace(';', ':').Replace(" ", "");
+        t = Digits(t).Replace("•", "").Replace('.', ':').Replace(';', ':').Replace(" ", "").TrimEnd('-', '_', ',', ':');
         var m = Regex.Match(t, @"([01]\d):?([0-5]\d)$");
         if (!m.Success) return null;
         int s = int.Parse(m.Groups[1].Value) * 60 + int.Parse(m.Groups[2].Value);
@@ -62,10 +62,11 @@ sealed class HudOcr
         string t = Ocr(f, Region.Level, redOnly: false, lo: 150, hi: 235);
         int v = t.IndexOf("v", StringComparison.OrdinalIgnoreCase);
         var m = Regex.Match(Digits(v >= 0 ? t[(v + 1)..] : t).Replace(" ", ""), @"\d{2,3}");
-        return m.Success ? int.Parse(m.Value) : null;
+        // The slim 1 of "100" is easily read as a letter, but no level starts with 0.
+        return !m.Success ? null : m.Value[0] == '0' ? 100 + int.Parse(m.Value[..2]) : int.Parse(m.Value);
     }
 
-    static string Digits(string s) => new(s.Select(c => c switch
+    public static string Digits(string s) => new(s.Select(c => c switch
     {
         'O' or 'o' or 'Q' or 'D' => '0',
         'I' or 'l' or '|' or 'i' or '!' => '1',

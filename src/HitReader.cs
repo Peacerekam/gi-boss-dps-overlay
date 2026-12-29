@@ -1,0 +1,120 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Runtime.InteropServices.WindowsRuntime;
+using Windows.Globalization;
+using Windows.Graphics.Imaging;
+using Windows.Media.Ocr;
+
+namespace StygianDps;
+
+/// <summary>Reads the damage numbers that pop up on hits. Misses many of them, so nothing may depend on a single one.</summary>
+sealed class HitReader
+{
+    /// <summary>Colours of damage numbers by element. White (physical) is left out: too much other text is white.</summary>
+    static readonly (int R, int G, int B)[] Colours =
+        { (153, 255, 255), (255, 155, 0), (51, 204, 255), (225, 155, 255), (102, 255, 204), (255, 204, 102), (0, 234, 83) };
+
+    readonly OcrEngine? _engine = OcrEngine.TryCreateFromLanguage(new Language("en-US")) ?? OcrEngine.TryCreateFromUserProfileLanguages();
+
+    readonly record struct Piece(int Id, int X0, int Y0, int X1, int Y1) { public int H => Y1 - Y0 + 1; }
+
+    /// <param name="f">The <see cref="Region.Field"/> part of the screen.</param>
+    public List<int> Read(Frame f)
+    {
+        var found = new HashSet<int>();
+        // Half the reference resolution is enough, and makes this independent of the game's resolution.
+        int w = Region.Field.W / 2, h = Region.Field.H / 2;
+        var dist = new int[w * h];
+        foreach (var c in Colours)
+        {
+            int near = 0, close = 0;
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                int i = (Math.Min(f.Height - 1, (int)(y * 2 * f.Scale)) * f.Width + Math.Min(f.Width - 1, (int)(x * 2 * f.Scale))) * 4;
+                int d = dist[y * w + x] = Math.Abs(f.Data[i + 2] - c.R) + Math.Abs(f.Data[i + 1] - c.G) + Math.Abs(f.Data[i] - c.B);
+                if (d < 70) near++;
+                if (d < 55) close++;
+            }
+            // The two ways complement each other: whole lines read better on calm backgrounds, rows among bright effects.
+            if (near >= 250 && near <= w * h / 6) Lines(dist, w, h, found);
+            if (close >= 200) Rows(dist, w, h, found);
+        }
+        // A cut-off copy of a number that was also read completely.
+        return found.Where(n => !found.Any(m => m > n && m.ToString().Contains(n.ToString()))).ToList();
+    }
+
+    void Lines(int[] dist, int w, int h, HashSet<int> found)
+    {
+        var g = new byte[w * h];
+        for (int i = 0; i < g.Length; i++) g[i] = (byte)Math.Clamp((dist[i] - 70) * 4, 0, 255);
+        foreach (var word in Ocr(g, w, h).SelectMany(l => l.Words)) Add(word.Text.Trim('.', ',', '!', '\''), found);
+    }
+
+    /// <summary>Picks out digit-shaped pieces, joins neighbours of equal height, and reads each such row by itself.</summary>
+    void Rows(int[] dist, int w, int h, HashSet<int> found)
+    {
+        var label = new int[w * h];
+        var pieces = new List<Piece>();
+        var todo = new Stack<int>();
+        int id = 0;
+        for (int p0 = 0; p0 < dist.Length; p0++)
+        {
+            if (dist[p0] >= 55 || label[p0] != 0) continue;
+            int x0 = w, y0 = h, x1 = 0, y1 = 0, n = 0;
+            label[p0] = ++id; todo.Push(p0);
+            while (todo.Count > 0)
+            {
+                int p = todo.Pop(), x = p % w, y = p / w; n++;
+                x0 = Math.Min(x0, x); x1 = Math.Max(x1, x); y0 = Math.Min(y0, y); y1 = Math.Max(y1, y);
+                if (x > 0) Visit(p - 1); if (x < w - 1) Visit(p + 1); if (y > 0) Visit(p - w); if (y < h - 1) Visit(p + w);
+            }
+            int pw = x1 - x0 + 1, ph = y1 - y0 + 1; double fill = n / (double)(pw * ph);
+            if (ph is >= 14 and <= 80 && pw >= ph * 0.22 && pw <= ph * 0.95 && fill is > 0.28 and < 0.9) pieces.Add(new(id, x0, y0, x1, y1));
+
+            void Visit(int q) { if (dist[q] < 55 && label[q] == 0) { label[q] = id; todo.Push(q); } }
+        }
+
+        pieces.Sort((a, b) => a.X0.CompareTo(b.X0));
+        var used = new HashSet<int>();
+        foreach (var first in pieces)
+        {
+            if (used.Contains(first.Id)) continue;
+            var row = new List<Piece> { first };
+            foreach (var q in pieces)
+            {
+                double gap = q.X0 - row[^1].X1;
+                if (q.X0 > row[^1].X0 && !used.Contains(q.Id) && gap <= first.H * 0.3 && gap >= first.H * -0.12
+                    && Math.Abs(q.H - first.H) <= first.H * 0.12 && Math.Abs(q.Y1 - first.Y1) <= first.H * 0.1) row.Add(q);
+            }
+            if (row.Count is < 4 or > 7) continue;
+            foreach (var q in row) used.Add(q.Id);
+
+            const int size = 40, pad = 20;
+            int rx = first.X0, ry = row.Min(q => q.Y0), rh = row.Max(q => q.Y1) - ry + 1;
+            double k = size / (double)rh;
+            int ow = (int)((row[^1].X1 - rx + 1) * k) + 2 * pad, oh = size + 2 * pad;
+            var g = new byte[ow * oh]; Array.Fill(g, (byte)255);
+            var ids = row.Select(q => q.Id).ToHashSet();
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < ow - 2 * pad; x++)
+                if (ids.Contains(label[Math.Min(h - 1, ry + (int)(y / k)) * w + Math.Min(w - 1, rx + (int)(x / k))])) g[(y + pad) * ow + x + pad] = 0;
+            string t = string.Concat(Ocr(g, ow, oh).Select(l => l.Text)).Replace(" ", "");
+            if (t.Length == row.Count) Add(t, found);
+        }
+    }
+
+    static void Add(string text, HashSet<int> found)
+    {
+        text = HudOcr.Digits(text);
+        if (text.Length is >= 4 and <= 7 && text.All(char.IsAsciiDigit) && text[0] != '0') found.Add(int.Parse(text));
+    }
+
+    IReadOnlyList<OcrLine> Ocr(byte[] grey, int w, int h)
+    {
+        if (_engine == null) return Array.Empty<OcrLine>();
+        using var bmp = SoftwareBitmap.CreateCopyFromBuffer(grey.AsBuffer(), BitmapPixelFormat.Gray8, w, h);
+        return _engine.RecognizeAsync(bmp).AsTask().GetAwaiter().GetResult().Lines;
+    }
+}

@@ -13,20 +13,24 @@ sealed record Boss(string Name, int Level, double MaxHp)
 {
     /// <summary>How the boss is named in config.json's HpOverrides.</summary>
     [JsonIgnore] public string Key => $"{Name}@{Level}";
+    /// <summary>Not a Stygian Onslaught boss.</summary>
+    [JsonIgnore] public bool Other { get; init; }
+    /// <summary>MaxHp (0 if unknown) is only the likeliest value so far.</summary>
+    [JsonIgnore] public bool Approx { get; init; }
 }
 
 /// <summary>Boss max HP per level for one Stygian season, from lunaris.moe. Fetched once per season, then cached.</summary>
 sealed class BossDb
 {
     const int FirstSeason = 5269001, SeasonDays = 42;
-    static readonly DateTime FirstStart = new(2025, 6, 25, 10, 0, 0);
+    public static readonly DateTime FirstStart = new(2025, 6, 25, 10, 0, 0);
 
     public readonly int Season;
     public readonly List<Boss> Bosses = new();
 
     readonly Dictionary<string, double> _defaults = new();
 
-    BossDb(int season) => Season = season;
+    public BossDb(int season) => Season = season;
 
     /// <summary>Max HP according to lunaris.moe, whatever the override.</summary>
     public double DefaultHp(Boss b) => _defaults.GetValueOrDefault(b.Key, b.MaxHp);
@@ -73,14 +77,16 @@ sealed class BossDb
     }
 
     /// <summary>Fuzzy-matches an OCR'd name; tolerates a few misread characters.</summary>
-    public string? MatchName(string ocr)
+    public string? MatchName(string ocr) => Closest(ocr, Bosses.Select(b => b.Name).Distinct(), 0.7);
+
+    public static string? Closest(string ocr, IEnumerable<string> names, double similarity)
     {
         string a = Norm(ocr);
         if (a.Length < 5) return null;
-        var best = Bosses.Select(b => b.Name).Distinct()
+        var best = names
             .Select(n => (n, sim: 1 - Distance(a, Norm(n)) / (double)Math.Max(a.Length, Norm(n).Length)))
             .OrderByDescending(x => x.sim).FirstOrDefault();
-        return best.sim >= 0.7 ? best.n : null;
+        return best.sim >= similarity ? best.n : null;
     }
 
     public Boss? Find(string name, int level) => Bosses.FirstOrDefault(b => b.Name == name && b.Level == level);

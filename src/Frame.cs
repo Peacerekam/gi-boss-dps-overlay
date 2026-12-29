@@ -23,8 +23,11 @@ readonly record struct Region(int X, int Y, int W, int H)
         ("results screen", new(870, 270, 820, 430)), ("results screen", new(820, 640, 1040, 370))   // title, list of times
     };
 
+    /// <summary>Where damage numbers appear. Only read to find out an unknown max HP.</summary>
+    public static readonly Region Field = new(330, 130, 1900, 1110);
+
     /// <summary>Everything the pipeline ever looks at.</summary>
-    public static readonly Region All = new(700, 0, 1200, 1080);
+    public static readonly Region All = new(330, 0, 1900, 1240);
 
     /// <summary>Genshin scales its UI with window height and keeps it centred; windows narrower than 16:9 scale by width.</summary>
     public (int X, int Y, int W, int H) In(int clientW, int clientH)

@@ -11,7 +11,7 @@ namespace StygianDps;
 /// <param name="Foreground">The game is the active window.</param>
 /// <param name="Reading">The boss HUD can be seen, so it is being read. Also true while another window is active next to the game.</param>
 sealed record Snapshot(bool GameFound, bool Foreground, bool Reading, int WinX, int WinY, int WinW, int WinH, double Scale, FightState State, string? Boss, int Level,
-    double MaxHp, double Fraction, double Elapsed, int TimeLimit, double AvgRate, double WindowRate, (double T, double Frac)[] History, string? Error, double FrameMs);
+    double MaxHp, bool Other, bool Approx, double Fraction, double Elapsed, int TimeLimit, double AvgRate, double WindowRate, (double T, double Frac)[] History, string? Error, double FrameMs);
 
 /// <summary>Background loop: locate the game window, screenshot the HUD strip, run the pipeline, publish a snapshot.</summary>
 sealed class Live
@@ -21,6 +21,11 @@ sealed class Live
     public static readonly string RunsFile = Path.Combine(AppContext.BaseDirectory, "runs.csv");
     /// <summary>Boss list in use, or null until it is loaded.</summary>
     public volatile BossDb? Db;
+    /// <summary>Bosses outside Stygian Onslaught met since the start.</summary>
+    public System.Collections.Generic.ICollection<Boss> Others => _pipe.Others.Values;
+    /// <summary>Where the overlay is, in the game window. It must not be mistaken for damage numbers.</summary>
+    public volatile object? Cover;   // a System.Windows.Rect, or null if it is not in the screenshots
+    readonly Pipeline _pipe;
     volatile bool _reload;
     readonly string _cache;
     readonly string? _title;
@@ -28,6 +33,7 @@ sealed class Live
     public Live(Config cfg, string cacheDir, string? titleOverride)
     {
         _cfg = cfg; _cache = cacheDir; _title = titleOverride;
+        _pipe = new Pipeline(Path.Combine(cacheDir, "measured.json")) { Overrides = () => _cfg.HpOverrides };
         new Thread(Loop) { IsBackground = true, Name = "capture", Priority = ThreadPriority.BelowNormal }.Start();
     }
 
@@ -41,13 +47,14 @@ sealed class Live
         catch (Exception e) { Latest = Empty(e.Message); }
     }
 
-    static Snapshot Empty(string? err) => new(false, false, false, 0, 0, 0, 0, 1, FightState.Idle, null, 0, 0, 1, 0, 120, 0, 0, Array.Empty<(double, double)>(), err, 0);
+    static Snapshot Empty(string? err) => new(false, false, false, 0, 0, 0, 0, 1, FightState.Idle, null, 0, 0, false, false, 1, 0, 120, 0, 0, Array.Empty<(double, double)>(), err, 0);
 
     void Run(ref string? error)
     {
-        var pipe = new Pipeline();
+        var pipe = _pipe;
         var hud = new Native.ScreenGrabber(Region.Hud);
         var results = new Native.ScreenGrabber(Region.Results);
+        var field = new Native.ScreenGrabber(Region.Field);
         var clock = Stopwatch.StartNew();
         pipe.Tracker.Finished += () => LogRun(pipe);
         Task<BossDb> load = BossDb.LoadAsync(BossDb.SeasonAt(DateTime.Now), _cache, _cfg.HpOverrides);
@@ -81,15 +88,26 @@ sealed class Live
             if (reading)
             {
                 var f = hud.Grab(o.X, o.Y, rc.R, rc.B);
-                if (f != null) pipe.Process(f, t, () => results.Grab(o.X, o.Y, rc.R, rc.B));
+                if (f != null) pipe.Process(f, t, () => results.Grab(o.X, o.Y, rc.R, rc.B), () => Blank(field.Grab(o.X, o.Y, rc.R, rc.B), rc));
             }
 
             var k = pipe.Tracker; var b = pipe.Boss;
             double hp = b?.MaxHp ?? 0;
             ms = clock.Elapsed.TotalSeconds * 1000 - t * 1000;
-            Latest = new(true, fg, reading, o.X, o.Y, rc.R, rc.B, Math.Min(rc.B / 1440.0, rc.R / 2560.0), k.State, b?.Name, b?.Level ?? 0, hp, k.Fraction, k.Elapsed, k.TimeLimit,
+            Latest = new(true, fg, reading, o.X, o.Y, rc.R, rc.B, Math.Min(rc.B / 1440.0, rc.R / 2560.0), k.State, b?.Name, b?.Level ?? 0, hp, k.Other, b?.Approx ?? false, k.Fraction, k.Elapsed, k.TimeLimit,
                 k.AverageRate, k.WindowRate, k.History.ToArray(), error, ms);
         }
+    }
+
+    /// <summary>Blacks out our own overlay.</summary>
+    Frame? Blank(Frame? f, Native.RECT rc)
+    {
+        if (f == null || Cover is not System.Windows.Rect r) return f;
+        var (x, y, _, _) = Region.Field.In(rc.R, rc.B);
+        int x0 = Math.Clamp((int)r.Left - x, 0, f.Width), x1 = Math.Clamp((int)r.Right - x + 1, 0, f.Width);
+        for (int row = Math.Clamp((int)r.Top - y, 0, f.Height); row < Math.Clamp((int)r.Bottom - y + 1, 0, f.Height); row++)
+            Array.Clear(f.Data, (row * f.Width + x0) * 4, (x1 - x0) * 4);
+        return f;
     }
 
     static bool HudVisible(IntPtr win, Native.POINT o, Native.RECT rc)
@@ -107,10 +125,11 @@ sealed class Live
     {
         var k = p.Tracker; var b = p.Boss;
         if (k.DealtFraction <= 0) return;   // reset before doing any damage
+        string Hp(double share) => b is not { MaxHp: > 0 } ? "" : (b.Approx ? "~" : "") + Num.Int(share * b.MaxHp);
         try
         {
             if (!File.Exists(RunsFile)) File.WriteAllText(RunsFile, "Date;Boss;Level;Result;Time [s];Damage dealt [%];Max HP;Average DPS\r\n", new UTF8Encoding(true));
-            File.AppendAllText(RunsFile, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss};{b?.Name ?? "?"};{b?.Level};{k.State};{k.Elapsed:0};{Num.Dec(k.DealtFraction * 100)};{(b == null ? "" : Num.Int(b.MaxHp))};{(b == null ? "" : Num.Int(k.AverageRate * b.MaxHp))}\r\n");
+            File.AppendAllText(RunsFile, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss};{b?.Name ?? "?"};{b?.Level};{k.State};{k.Elapsed:0};{Num.Dec(k.DealtFraction * 100)};{Hp(1)};{Hp(k.AverageRate)}\r\n");
         }
         catch (IOException) { /* open in Excel: skip this row rather than crash mid-run */ }
     }

@@ -24,7 +24,7 @@ sealed class Config
     public double WindowHeight { get; set; } = 600;
     /// <summary>Hide the overlay from OBS / screenshots (Windows display affinity).</summary>
     public bool HideFromRecordings { get; set; } = false;
-    /// <summary>Manual max HP, e.g. { "Some Boss@110": 12345678 }, wins over lunaris data.</summary>
+    /// <summary>Manual max HP, e.g. { "Some Boss@110": 12345678 }, wins over everything else.</summary>
     public Dictionary<string, double> HpOverrides { get; set; } = new();
 
     static string FilePath => Path.Combine(AppContext.BaseDirectory, "config.json");

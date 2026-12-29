@@ -1,6 +1,10 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Text.Json;
+using System.Threading.Tasks;
 
 namespace StygianDps;
 
@@ -13,9 +17,17 @@ sealed class Pipeline
     {
         get => _db;
         // Also re-reads the current boss, so a changed max HP counts at once.
-        set { _db = value; _votes.Clear(); if (Boss is { } b) Boss = value?.Find(b.Name, b.Level); }
+        set
+        {
+            _db = value; _votes.Clear();
+            foreach (var o in Others.Values) MakeOther(o.Name, o.Level, _timedKeys.Contains(o.Key));
+            if (Boss is { } b) Boss = b.Other ? Others.GetValueOrDefault(b.Key) : value?.Find(b.Name, b.Level);
+        }
     }
     public Boss? Boss { get; private set; }
+    /// <summary>Bosses outside Stygian Onslaught met since the start, by key.</summary>
+    public readonly ConcurrentDictionary<string, Boss> Others = new();
+    public Func<IReadOnlyDictionary<string, double>> Overrides = () => new Dictionary<string, double>();
     public string RawName = "";
     public int? RawLevel;
     string? _name;   // known even when the level is unreadable, e.g. because something covers it
@@ -26,36 +38,149 @@ sealed class Pipeline
     readonly List<Boss> _votes = new();
     double _nextTimer, _nextName, _nextResult;
 
-    public Pipeline() => Tracker.Started += () => { _votes.Clear(); Boss = null; _name = null; };
+    // Bosses without a countdown
+    double _barSince = double.NaN, _barLast; int _untimedReads;
+
+    // Max HP from hits
+    readonly HitReader _hits = new();
+    readonly Dictionary<string, HpEstimator> _estimators = new();
+    readonly HashSet<string> _timedKeys = new();
+    readonly Dictionary<string, double> _measured = new();   // which of the possible values it was, by boss
+    readonly string? _measuredFile;
+    readonly List<double> _lastBars = new();
+    double _stable = double.NaN;
+    Task<(string Key, (double Hp, bool Exact)? Result)>? _reading;
+    /// <summary>Wait for each hit to be read, for replays that run faster than real time.</summary>
+    readonly bool _wait;
+
+    /// <param name="measuredFile">Where to remember max HP values found from hits, or null.</param>
+    public Pipeline(string? measuredFile, bool wait = false)
+    {
+        _measuredFile = measuredFile; _wait = wait;
+        try { if (File.Exists(measuredFile)) _measured = JsonSerializer.Deserialize<Dictionary<string, double>>(File.ReadAllText(measuredFile))!; }
+        catch (Exception e) when (e is IOException or JsonException) { }
+        Tracker.Started += () => { _votes.Clear(); Boss = null; _name = null; _stable = double.NaN; _lastBars.Clear(); };
+        Tracker.CountdownFound += () =>
+        {
+            if (Boss is { } b && (_db == null || _db.MatchName(b.Name) is not string n || _db.Find(n, b.Level) == null)) Boss = MakeOther(b.Name, b.Level, timed: true);
+            else Tracker.RestartAsStygian();
+        };
+    }
 
     /// <param name="results">Fetches the results-screen region; only called after a fight has ended.</param>
-    public void Process(Frame f, double t, Func<Frame?> results)
+    /// <param name="field">Fetches the region with the damage numbers; only called while the max HP is not certain.</param>
+    public void Process(Frame f, double t, Func<Frame?> results, Func<Frame?> field)
     {
         Bar = BarReader.Read(f);
         Timer = null;
-        bool active = Tracker.State == FightState.Fighting || Bar.Visible;
-        if (active && t >= _nextTimer) { Timer = _ocr.ReadTimer(f); _nextTimer = Timer == null ? t : t + 0.095; }  // retry at once if unreadable
         bool fighting = Tracker.State == FightState.Fighting;
-        bool dimmed = fighting && !Bar.Visible && Timer == null && BarReader.IsDimmed(f, Tracker.Fraction);
+        if ((fighting || Bar.Visible) && t >= _nextTimer)
+        {
+            Timer = _ocr.ReadTimer(f);
+            _nextTimer = Timer != null ? t + 0.095 : fighting && !Tracker.Timed ? t + 0.3 : t;   // retry at once if unreadable
+        }
+        bool dimmed = fighting && !Tracker.Other && !Bar.Visible && Timer == null && BarReader.IsDimmed(f, Tracker.Fraction);
         (ResultTitle Title, int? Seconds) result = default;
         if ((Tracker.AwaitingResult || Tracker.AwaitingTime) && t >= _nextResult && results() is Frame rf)
         {
             result = _ocr.ReadResults(rf, Boss?.Name ?? _name, Tracker.TimeLimit - Tracker.LastTimer);
             _nextResult = t + 0.25;
         }
-        Tracker.Update(t, Bar, Timer, dimmed, result.Title, result.Seconds);
+        Tracker.Update(t, Bar, Timer, dimmed, result.Title, result.Seconds, !fighting && UntimedBoss(f, t));
 
-        if (Tracker.State == FightState.Fighting && Bar.Visible && _votes.Count < 5 && t >= _nextName && Db != null)
+        if (Tracker.State != FightState.Fighting) return;
+        if (Bar.Visible && _votes.Count < 5 && t >= _nextName && Boss is not { Other: true }) Identify(f, t);
+        if (Boss is { Approx: true } b) Measure(b, t, field);
+    }
+
+    /// <summary>True once a boss has been there for a while without any countdown.</summary>
+    bool UntimedBoss(Frame f, double t)
+    {
+        if (Timer != null || t - _barLast > 1) { _barSince = double.NaN; _untimedReads = 0; }
+        if (!Bar.Visible) return false;
+        _barLast = t;
+        if (double.IsNaN(_barSince)) _barSince = t;
+        if (t - _barSince < 0.8 || t < _nextName) return false;
+        _nextName = t + 0.4;
+        RawName = _ocr.ReadName(f); RawLevel = _ocr.ReadLevel(f);
+        if (RawLevel is not int level || RawName.Count(char.IsLetter) < 4) return false;
+        // A current Stygian boss normally has a countdown, so something probably covers it.
+        bool stygian = _db?.MatchName(RawName) is string n && _db.Find(n, level) != null;
+        return ++_untimedReads >= (stygian ? 12 : 2);
+    }
+
+    void Identify(Frame f, double t)
+    {
+        if (Tracker.Timed && _db == null) return;   // could be a Stygian boss
+        _nextName = t + 0.4;
+        RawName = _ocr.ReadName(f);
+        RawLevel = _ocr.ReadLevel(f);
+        string? stygian = Tracker.Timed ? _db!.MatchName(RawName) : null;
+        _name = stygian ?? _name;
+        if (RawLevel is not int level) return;
+        if (stygian != null && _db!.Find(stygian, level) is Boss s)
         {
-            _nextName = t + 0.4;
-            RawName = _ocr.ReadName(f);
-            int? level = RawLevel = _ocr.ReadLevel(f);
-            _name = Db.MatchName(RawName) ?? _name;
-            if (_name is string n && level is int l && Db.Find(n, l) is Boss b)
+            _votes.Add(s);
+            Boss = _votes.Where(v => !v.Other).GroupBy(v => v).OrderByDescending(g => g.Count()).First().Key;
+            return;
+        }
+        string name = MonsterTable.MatchName(RawName) ?? RawName;
+        if (name.Count(char.IsLetter) < 4 || _votes.Any(v => !v.Other)) return;
+        _votes.Add(new(name, level, 0) { Other = true });
+        // One misread level must not turn a Stygian fight into something else.
+        int need = !Tracker.Timed ? 1 : stygian != null ? 4 : 2;
+        if (_votes.Count(v => v == _votes[^1]) < need) { if (_votes.Count == 5) _votes.RemoveAt(0); return; }
+        Boss = MakeOther(name, level, Tracker.Timed);
+        Tracker.SetOther();
+    }
+
+    static string MeasuredKey(string key, bool timed) => timed ? key + " (Abyss)" : key;
+
+    Boss MakeOther(string name, int level, bool timed)
+    {
+        var b = new Boss(name, level, 0) { Other = true };
+        if (timed) _timedKeys.Add(b.Key); else _timedKeys.Remove(b.Key);
+        var possible = MonsterTable.Candidates(name, level, timed);
+        if (Overrides().TryGetValue(b.Key, out double hp)) b = b with { MaxHp = hp };
+        else if (_measured.TryGetValue(MeasuredKey(b.Key, timed), out hp) && possible.Contains(hp)) b = b with { MaxHp = hp };
+        else b = b with { MaxHp = possible.FirstOrDefault(), Approx = true };
+        return Others[b.Key] = b;
+    }
+
+    /// <summary>Whenever the bar has dropped and rests again, compares the drop with the damage numbers on screen.</summary>
+    void Measure(Boss boss, double t, Func<Frame?> field)
+    {
+        if (_reading is { IsCompleted: true } done)
+        {
+            _reading = null;
+            if (done.IsCompletedSuccessfully && done.Result is (string key, (double hp, bool exact)) && key == boss.Key)
             {
-                _votes.Add(b);
-                Boss = _votes.GroupBy(v => v).OrderByDescending(g => g.Count()).First().Key;
+                Boss = Others[key] = boss with { MaxHp = Math.Round(hp), Approx = !exact };
+                if (exact) Remember(MeasuredKey(key, Tracker.Timed), hp);
+                if (exact) return;
             }
         }
+        if (!Bar.Visible || Bar.Fraction == 0) { _lastBars.Clear(); _stable = double.NaN; return; }
+        _lastBars.Add(Bar.Fraction);
+        if (_lastBars.Count > 3) _lastBars.RemoveAt(0);
+        if (_lastBars.Count < 3 || _lastBars.Max() - _lastBars.Min() > 0.0025) return;
+        double now = _lastBars[1], drop = _stable - now;
+        if (Math.Abs(drop) < 0.003) return;
+        _stable = now;
+        if (!(drop > 0) || _reading != null || field() is not Frame g) return;
+
+        string k = boss.Key; bool timed = Tracker.Timed;
+        if (!_estimators.TryGetValue(MeasuredKey(k, timed), out var est)) _estimators[MeasuredKey(k, timed)] = est = new();
+        var possible = MonsterTable.Candidates(boss.Name, boss.Level, timed);
+        _reading = Task.Run(() => { est.Add(t, drop, g.Scale, _hits.Read(g)); return (k, est.Resolve(possible)); });
+        if (_wait) _reading.Wait();
+    }
+
+    void Remember(string key, double hp)
+    {
+        _measured[key] = hp;
+        if (_measuredFile == null) return;
+        try { Directory.CreateDirectory(Path.GetDirectoryName(_measuredFile)!); File.WriteAllText(_measuredFile, JsonSerializer.Serialize(_measured, new JsonSerializerOptions { WriteIndented = true })); }
+        catch (IOException) { }   // only means measuring it again next time
     }
 }

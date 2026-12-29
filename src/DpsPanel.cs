@@ -19,6 +19,7 @@ sealed class DpsPanel : Border
     readonly Polyline _line = new() { Stroke = Gold, StrokeThickness = 1.6, StrokeLineJoin = PenLineJoin.Round };
     readonly Line _avgLine = new() { Stroke = Dim, StrokeThickness = 1, StrokeDashArray = new() { 3, 3 } };
     readonly StackPanel _details = new(), _footer = new();
+    readonly Grid _needRow;
     readonly bool _alwaysFull;
     readonly double _detailsHeight;
 
@@ -37,7 +38,7 @@ sealed class DpsPanel : Border
         var barBack = new Grid { Height = 4, Margin = new(0, 2, 0, 6), Background = B(0x4A2E38) }; barBack.Children.Add(_bar);
         var graph = new Canvas { Height = GraphH, Width = W, Margin = new(0, 4, 0, 6), ClipToBounds = true };
         graph.Children.Add(_avgLine); graph.Children.Add(_line);
-        foreach (var e in new UIElement[] { barBack, Row("Boss HP", _hp), graph, Row("Last 10 s DPS", _recent), Row("Est. clear", _est), Row("DPS needed", _need) }) _details.Children.Add(e);
+        foreach (var e in new UIElement[] { barBack, Row("Boss HP", _hp), graph, Row("Last 10 s DPS", _recent), Row("Est. clear", _est), _needRow = Row("DPS needed", _need) }) _details.Children.Add(e);
         _note.TextWrapping = TextWrapping.Wrap;
         _footer.Children.Add(_note);
         if (extra != null) _footer.Children.Add(extra);
@@ -57,6 +58,7 @@ sealed class DpsPanel : Border
         _note.Visibility = note == "" ? Visibility.Collapsed : Visibility.Visible;
 
         bool idle = s.State == FightState.Idle;
+        _needRow.Visibility = s.Other && !idle ? Visibility.Hidden : Visibility.Visible;   // only Stygian has a time limit that matters
         _details.Visibility = idle && !_alwaysFull ? Visibility.Collapsed : Visibility.Visible;
         if (idle)
         {
@@ -67,12 +69,13 @@ sealed class DpsPanel : Border
 
         bool known = s.MaxHp > 0;
         // Without a known max HP everything still works, just in % of boss HP.
-        string Rate(double r) => known ? Num.Int(r * s.MaxHp) : Num.Dec(r * 100, 2) + " %/s";
-        double left = s.TimeLimit - s.Elapsed, dealt = 1 - s.Fraction;
+        string about = s.Approx ? "~" : "";   // max HP not certain yet
+        string Rate(double r) => known ? about + Num.Int(r * s.MaxHp) : Num.Dec(r * 100, 2) + " %/s";
+        double left = s.TimeLimit - s.Elapsed, est = s.AvgRate > 0 && 1 - s.Fraction > 0.03 ? s.Elapsed + s.Fraction / s.AvgRate : double.NaN;
 
         _title.Text = s.Boss != null ? $"{s.Boss}  Lv. {s.Level}" : "Unknown boss";
         _dps.Text = Rate(s.AvgRate); _dpsUnit.Text = known ? "DPS" : "";
-        _hp.Text = (known ? Num.Int(s.Fraction * s.MaxHp) + "   " : "") + Num.Dec(s.Fraction * 100) + " %";
+        _hp.Text = (known ? about + Num.Int(s.Fraction * s.MaxHp) + "   " : "") + Num.Dec(s.Fraction * 100) + " %";
         _bar.Width = W * s.Fraction;
         _recent.Text = Rate(s.WindowRate);
         (_status.Text, _status.Foreground) = s.State switch
@@ -80,13 +83,13 @@ sealed class DpsPanel : Border
             FightState.Cleared => ($"cleared {s.Elapsed:0} s", Green),
             FightState.TimedOut => ("time out", Red),
             FightState.Failed => ($"failed at {s.Elapsed:0} s", Red),
+            FightState.Ended => ($"ended at {s.Elapsed:0} s", Dim),
             FightState.Aborted => ($"reset at {s.Elapsed:0} s", Dim),
             _ => ($"{s.Elapsed:0} s", Dim)
         };
         bool running = s.State == FightState.Fighting;
-        double est = dealt > 0.03 ? s.Elapsed / dealt : double.NaN;
         _est.Text = !running || double.IsNaN(est) ? "–" : est > 600 ? "> 600 s" : $"{est:0} s";
-        _est.Foreground = running && est > s.TimeLimit ? Red : running && est <= s.TimeLimit ? Green : Fg;
+        _est.Foreground = s.Other ? Fg : running && est > s.TimeLimit ? Red : running && est <= s.TimeLimit ? Green : Fg;
         _need.Text = running && left > 1 ? Rate(s.Fraction / left) : "–";
         Graph(s);
     }
@@ -96,7 +99,7 @@ sealed class DpsPanel : Border
     {
         var h = s.History;
         // Two-minute fights get a fixed axis; ten-minute ones usually end in seconds, so there the axis grows instead.
-        double span = s.TimeLimit <= 120 ? s.TimeLimit : Math.Max(20, s.Elapsed);
+        double span = s.TimeLimit <= 120 && !s.Other ? s.TimeLimit : Math.Max(20, s.Elapsed);
         var pts = new PointCollection();
         double max = 1e-6, seen = FightTracker.SeenFrom(h); int j = 0;
         var rate = new double[h.Length];

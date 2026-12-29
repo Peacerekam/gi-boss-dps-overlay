@@ -14,4 +14,7 @@
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <NoWarn>$(NoWarn);WFO0003</NoWarn>
   </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="src/bosses.json" LogicalName="bosses.json" />
+  </ItemGroup>
 </Project>

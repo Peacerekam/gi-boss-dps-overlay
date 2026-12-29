@@ -1,6 +1,6 @@
 # Stygian DPS overlay
 
-C#/WPF overlay that shows DPS in Genshin's Stygian Onslaught by reading the screen. See README.md for usage, how each class fits in, and known limits.
+C#/WPF overlay that shows DPS in Genshin's Stygian Onslaught (the main focus) and against any other boss with an HP bar at the top, by reading the screen. See README.md for usage, how each class fits in, and known limits.
 
 ## Hard limits
 
@@ -11,6 +11,8 @@ C#/WPF overlay that shows DPS in Genshin's Stygian Onslaught by reading the scre
 ## Data flow
 
 `Program` starts `Live` (screenshots) or `Replay` (ffmpeg frames). Both feed `Pipeline`, which runs `BarReader` and `HudOcr` and passes the readings to `FightTracker`. `Live` publishes a `Snapshot` from its capture thread, and the UI thread polls it: `MainWindow` (the app window, with all settings) and `Overlay` (optional, in-game) each show it in a `DpsPanel`.
+
+A Stygian fight has a countdown and a name + level from the current season (`BossDb`). Anything else is an "other" fight (`Boss.Other`, `FightTracker.Other`): max HP from `MonsterTable`, picked or estimated by `HpEstimator` from damage numbers.
 
 ## Build and test
 
@@ -42,6 +44,12 @@ Needs the .NET 11 SDK, ffmpeg in PATH (replay only) and Windows' English OCR lan
 - After a kill the HUD vanishes at full brightness, sometimes from high HP in one hit. Low HP is not proof of a kill.
 - The last timer digit can change at the moment of the kill, so the official time comes from the results screen.
 - Time limits differ by difficulty: 120 s seen on Dire, 600 s on Hard.
+
+- Stygian bosses also exist elsewhere under the same name with different HP, so a name alone never identifies them.
+- The same boss name can have several HP values in the datamine. Spiral Abyss Floor 12 HP is 3,75 x the datamine value (measured on five bosses in 2025 and 2026 recordings, not documented there). Other floors are unchecked.
+- The Abyss countdown pauses between the two halves and is shared by several bosses.
+- Damage numbers can cover the HP bar for a second or two. Bar readings that jump down and back are not healing.
+- The HUD of 2022 recordings has a wider bar in another colour and is not supported.
 
 ## Conventions
 

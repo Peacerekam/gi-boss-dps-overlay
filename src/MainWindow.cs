@@ -35,7 +35,7 @@ sealed class MainWindow : Window
     readonly TextBox _hp = new() { MinWidth = 130 };
     readonly TextBlock _hpInfo = Hint("");
     DateTime _runsRead; double _saveAt = double.NaN;
-    BossDb? _listed;
+    BossDb? _listed; int _listedOthers;
     readonly Stopwatch _clock = Stopwatch.StartNew();
 
     public MainWindow(Config cfg, Live live, Overlay overlay)
@@ -192,7 +192,7 @@ sealed class MainWindow : Window
         p.Children.Add(look);
 
         p.Children.Add(Head("Boss max HP"));
-        p.Children.Add(Hint("Comes from lunaris.moe. Change it only if it is wrong for a boss."));
+        p.Children.Add(Hint("Found automatically. Other bosses are added to the list once you fight them."));
         AutomationProperties.SetName(_boss, "Boss"); AutomationProperties.SetName(_hp, "Max HP");
         _boss.SelectionChanged += (_, _) => ShowHp();
         p.Children.Add(_boss);
@@ -235,7 +235,7 @@ sealed class MainWindow : Window
             !s.Reading ? ("Paused: something is in front of the boss HP bar.", DpsPanel.Gold) :
             ("Reading the game.", DpsPanel.Green);
 
-        if (_live.Db is { } db && db != _listed) ListBosses(db);
+        if (_live.Db is { } db && (db != _listed || _live.Others.Count != _listedOthers)) ListBosses(db);
         var changed = File.GetLastWriteTimeUtc(Live.RunsFile);
         if (changed != _runsRead) { _runsRead = changed; ReadRuns(); }
     }
@@ -266,13 +266,12 @@ sealed class MainWindow : Window
 
     void ListBosses(BossDb db)
     {
-        int keep = Math.Max(0, _boss.SelectedIndex);
-        bool first = _listed == null;
-        _listed = db;
-        var list = db.Bosses.OrderByDescending(b => b.Level).ThenBy(b => b.Name).ToList();
+        string? keep = Picked?.Key;
+        _listed = db; _listedOthers = _live.Others.Count;
+        var list = db.Bosses.OrderByDescending(b => b.Level).ThenBy(b => b.Name).Concat(_live.Others.OrderBy(b => b.Name).ThenBy(b => b.Level)).ToList();
         _boss.ItemsSource = list.Select(b => $"{b.Name}  Lv. {b.Level}").ToList();
         _boss.Tag = list;
-        _boss.SelectedIndex = first ? 0 : keep;
+        _boss.SelectedIndex = Math.Max(0, list.FindIndex(b => b.Key == keep));
         ShowHp();
     }
 
@@ -281,6 +280,14 @@ sealed class MainWindow : Window
     void ShowHp()
     {
         if (Picked is not { } b || _listed == null) return;
+        if (b.Other)
+        {
+            b = _live.Others.FirstOrDefault(o => o.Key == b.Key) ?? b;   // may have been measured since
+            _hp.Text = b.MaxHp > 0 ? Num.Int(b.MaxHp) : "";
+            _hpInfo.Text = _cfg.HpOverrides.ContainsKey(b.Key) ? "Using your value." : b.MaxHp == 0 ? "Not known yet." :
+                b.Approx ? "Not certain yet. It is checked against your damage numbers during a fight." : "From the game data, confirmed by your damage numbers.";
+            return;
+        }
         double std = _listed.DefaultHp(b);
         _hp.Text = Num.Int(b.MaxHp);
         _hpInfo.Text = b.MaxHp == std ? "Using the lunaris.moe value." : $"Using your value. lunaris.moe says {Num.Int(std)}.";

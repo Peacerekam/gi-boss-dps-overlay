@@ -91,6 +91,8 @@ sealed class Overlay : Window
         Visibility v = show ? Visibility.Visible : Visibility.Hidden;
         if (Visibility != v) Visibility = v;
         Fade(s);
+        if (!show || s == null || _cfg.HideFromRecordings || _faded) _live.Cover = null;
+        else { Native.GetWindowRect(_hwnd, out var me); _live.Cover = new Rect(me.L - s.WinX, me.T - s.WinY, Math.Max(0, me.R - me.L), Math.Max(0, me.B - me.T)); }
         if (!show || s == null) { InTheWayOf = ""; return; }
 
         double dpi = VisualTreeHelper.GetDpi(this).DpiScaleX, z = s.Scale * _cfg.Size / dpi;
