@@ -20,6 +20,9 @@ static class Native
     [DllImport("user32")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hh, uint flags);
     [DllImport("user32")] public static extern bool SetWindowDisplayAffinity(IntPtr h, uint a);
     [DllImport("user32")] public static extern bool RegisterHotKey(IntPtr h, int id, uint mod, uint vk);
+    [DllImport("user32")] public static extern bool UnregisterHotKey(IntPtr h, int id);
+    [DllImport("user32")] public static extern IntPtr WindowFromPoint(POINT p);
+    [DllImport("user32")] public static extern IntPtr GetAncestor(IntPtr h, uint kind);
     [DllImport("user32")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
     [DllImport("user32")] static extern IntPtr GetDC(IntPtr h);
     [DllImport("gdi32")] static extern IntPtr CreateCompatibleDC(IntPtr h);

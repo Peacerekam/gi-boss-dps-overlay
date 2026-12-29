@@ -8,7 +8,9 @@ using System.Threading.Tasks;
 
 namespace StygianDps;
 
-sealed record Snapshot(bool GameFound, bool Foreground, int WinX, int WinY, int WinW, int WinH, double Scale, FightState State, string? Boss, int Level,
+/// <param name="Foreground">The game is the active window.</param>
+/// <param name="Reading">The boss HUD can be seen, so it is being read. Also true while another window is active next to the game.</param>
+sealed record Snapshot(bool GameFound, bool Foreground, bool Reading, int WinX, int WinY, int WinW, int WinH, double Scale, FightState State, string? Boss, int Level,
     double MaxHp, double Fraction, double Elapsed, int TimeLimit, double AvgRate, double WindowRate, (double T, double Frac)[] History, string? Error, double FrameMs);
 
 /// <summary>Background loop: locate the game window, screenshot the HUD strip, run the pipeline, publish a snapshot.</summary>
@@ -16,15 +18,21 @@ sealed class Live
 {
     public volatile Snapshot? Latest;
     readonly Config _cfg;
-    readonly string _cache, _runs;
+    public static readonly string RunsFile = Path.Combine(AppContext.BaseDirectory, "runs.csv");
+    /// <summary>Boss list in use, or null until it is loaded.</summary>
+    public volatile BossDb? Db;
+    volatile bool _reload;
+    readonly string _cache;
     readonly string? _title;
 
     public Live(Config cfg, string cacheDir, string? titleOverride)
     {
         _cfg = cfg; _cache = cacheDir; _title = titleOverride;
-        _runs = Path.Combine(AppContext.BaseDirectory, "runs.csv");
         new Thread(Loop) { IsBackground = true, Name = "capture", Priority = ThreadPriority.BelowNormal }.Start();
     }
+
+    /// <summary>Applies changed HP overrides.</summary>
+    public void ReloadBosses() => _reload = true;
 
     void Loop()
     {
@@ -33,7 +41,7 @@ sealed class Live
         catch (Exception e) { Latest = Empty(e.Message); }
     }
 
-    static Snapshot Empty(string? err) => new(false, false, 0, 0, 0, 0, 1, FightState.Idle, null, 0, 0, 1, 0, 120, 0, 0, Array.Empty<(double, double)>(), err, 0);
+    static Snapshot Empty(string? err) => new(false, false, false, 0, 0, 0, 0, 1, FightState.Idle, null, 0, 0, 1, 0, 120, 0, 0, Array.Empty<(double, double)>(), err, 0);
 
     void Run(ref string? error)
     {
@@ -45,13 +53,15 @@ sealed class Live
         Task<BossDb> load = BossDb.LoadAsync(BossDb.SeasonAt(DateTime.Now), _cache, _cfg.HpOverrides);
         double nextLoad = 0, ms = 0;
         IntPtr win = IntPtr.Zero;
+        bool reloading = false;
 
         for (; ; Thread.Sleep(Math.Max(1, (int)(1000.0 / _cfg.CaptureFps - ms))))
         {
             double t = clock.Elapsed.TotalSeconds;
-            if (pipe.Db == null && load.IsCompleted)
+            if (_reload && pipe.Db != null) { _reload = false; load = BossDb.LoadAsync(pipe.Db.Season, _cache, _cfg.HpOverrides); reloading = true; }
+            if ((pipe.Db == null || reloading) && load.IsCompleted)
             {
-                if (load.IsCompletedSuccessfully) { pipe.Db = load.Result; error = null; }
+                if (load.IsCompletedSuccessfully) { Db = pipe.Db = load.Result; error = null; reloading = false; }
                 else
                 {
                     error = "Boss HP download failed, showing % only";
@@ -65,8 +75,10 @@ sealed class Live
             var o = new Native.POINT(); Native.ClientToScreen(win, ref o);
             bool fg = _title != null || Native.GetForegroundWindow() == win;
 
-            // When alt-tabbed the screen shows something else, so don't read it as if it were the HUD.
-            if (fg)
+            // Another window may be active next to the game (the app itself, on a second monitor). If it is in front of the
+            // HUD, the screen shows something else there, so don't read that.
+            bool reading = fg && _title == null || HudVisible(win, o, rc);
+            if (reading)
             {
                 var f = hud.Grab(o.X, o.Y, rc.R, rc.B);
                 if (f != null) pipe.Process(f, t, () => results.Grab(o.X, o.Y, rc.R, rc.B));
@@ -75,9 +87,20 @@ sealed class Live
             var k = pipe.Tracker; var b = pipe.Boss;
             double hp = b?.MaxHp ?? 0;
             ms = clock.Elapsed.TotalSeconds * 1000 - t * 1000;
-            Latest = new(true, fg, o.X, o.Y, rc.R, rc.B, Math.Min(rc.B / 1440.0, rc.R / 2560.0), k.State, b?.Name, b?.Level ?? 0, hp, k.Fraction, k.Elapsed, k.TimeLimit,
+            Latest = new(true, fg, reading, o.X, o.Y, rc.R, rc.B, Math.Min(rc.B / 1440.0, rc.R / 2560.0), k.State, b?.Name, b?.Level ?? 0, hp, k.Fraction, k.Elapsed, k.TimeLimit,
                 k.AverageRate, k.WindowRate, k.History.ToArray(), error, ms);
         }
+    }
+
+    static bool HudVisible(IntPtr win, Native.POINT o, Native.RECT rc)
+    {
+        foreach (var r in new[] { Region.Name, Region.Level, Region.Bar, Region.Timer })
+        {
+            var (x, y, w, h) = r.In(rc.R, rc.B);
+            const uint root = 2;
+            if (Native.GetAncestor(Native.WindowFromPoint(new() { X = o.X + x + w / 2, Y = o.Y + y + h / 2 }), root) != win) return false;
+        }
+        return true;
     }
 
     void LogRun(Pipeline p)
@@ -86,8 +109,8 @@ sealed class Live
         if (k.DealtFraction <= 0) return;   // reset before doing any damage
         try
         {
-            if (!File.Exists(_runs)) File.WriteAllText(_runs, "Date;Boss;Level;Result;Time [s];Damage dealt [%];Max HP;Average DPS\r\n", new UTF8Encoding(true));
-            File.AppendAllText(_runs, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss};{b?.Name ?? "?"};{b?.Level};{k.State};{k.Elapsed:0};{Num.Dec(k.DealtFraction * 100)};{(b == null ? "" : Num.Int(b.MaxHp))};{(b == null ? "" : Num.Int(k.AverageRate * b.MaxHp))}\r\n");
+            if (!File.Exists(RunsFile)) File.WriteAllText(RunsFile, "Date;Boss;Level;Result;Time [s];Damage dealt [%];Max HP;Average DPS\r\n", new UTF8Encoding(true));
+            File.AppendAllText(RunsFile, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss};{b?.Name ?? "?"};{b?.Level};{k.State};{k.Elapsed:0};{Num.Dec(k.DealtFraction * 100)};{(b == null ? "" : Num.Int(b.MaxHp))};{(b == null ? "" : Num.Int(k.AverageRate * b.MaxHp))}\r\n");
         }
         catch (IOException) { /* open in Excel: skip this row rather than crash mid-run */ }
     }

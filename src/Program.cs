@@ -22,15 +22,18 @@ static class Program
         using var once = new System.Threading.Mutex(true, "StygianDpsOverlay" + window, out bool first);
         if (!first) return 1;
         var cfg = Config.Load();
-        var app = new System.Windows.Application { ShutdownMode = System.Windows.ShutdownMode.OnExplicitShutdown };
-        var overlay = new Overlay(cfg, new Live(cfg, cache, window));
-        overlay.Show();
+        var app = new System.Windows.Application { ShutdownMode = System.Windows.ShutdownMode.OnMainWindowClose };
+        var live = new Live(cfg, cache, window);
+        var overlay = new Overlay(cfg, live);
+        var main = new MainWindow(cfg, live, overlay) { ShowActivated = window == null };   // test windows must not take the focus
+        app.MainWindow = main;
+        main.Show();
 
-        // A click-through window can't be closed by clicking it, so offer a tray icon as well as hotkeys.
         var menu = new System.Windows.Forms.ContextMenuStrip();
-        menu.Items.Add("Move / lock overlay (Ctrl+Alt+M)", null, (_, _) => overlay.ToggleMove());
-        menu.Items.Add("Exit (Ctrl+Alt+Q)", null, (_, _) => app.Shutdown());
-        using var tray = new System.Windows.Forms.NotifyIcon { Icon = System.Drawing.SystemIcons.Information, Text = "Stygian DPS overlay", Visible = true, ContextMenuStrip = menu };
+        menu.Items.Add("Open", null, (_, _) => main.BringBack());
+        menu.Items.Add("Exit", null, (_, _) => main.Close());
+        using var tray = new System.Windows.Forms.NotifyIcon { Icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!), Text = "Stygian DPS", Visible = true, ContextMenuStrip = menu };
+        tray.DoubleClick += (_, _) => main.BringBack();
         return app.Run();
     }
 }

@@ -5,12 +5,12 @@ C#/WPF overlay that shows DPS in Genshin's Stygian Onslaught by reading the scre
 ## Hard limits
 
 - Screenshots only. Never inject DLLs, read packets, or open the game process or its memory.
-- The overlay stays click-through and never takes focus.
+- The overlay stays click-through and never takes focus. Everything it can do must also be possible from the app window, without keyboard shortcuts.
 - Fetch lunaris.moe at most once per season (cached in `bin/out/cache`), with the generic user agent and no user data.
 
 ## Data flow
 
-`Program` starts `Live` (screenshots) or `Replay` (ffmpeg frames). Both feed `Pipeline`, which runs `BarReader` and `HudOcr` and passes the readings to `FightTracker`. `Live` publishes a `Snapshot` from its capture thread, and `Overlay` polls it on the UI thread.
+`Program` starts `Live` (screenshots) or `Replay` (ffmpeg frames). Both feed `Pipeline`, which runs `BarReader` and `HudOcr` and passes the readings to `FightTracker`. `Live` publishes a `Snapshot` from its capture thread, and the UI thread polls it: `MainWindow` (the app window, with all settings) and `Overlay` (optional, in-game) each show it in a `DpsPanel`.
 
 ## Build and test
 

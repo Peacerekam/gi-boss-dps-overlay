@@ -8,7 +8,13 @@ namespace StygianDps;
 sealed class Pipeline
 {
     public readonly FightTracker Tracker = new();
-    public BossDb? Db;
+    BossDb? _db;
+    public BossDb? Db
+    {
+        get => _db;
+        // Also re-reads the current boss, so a changed max HP counts at once.
+        set { _db = value; _votes.Clear(); if (Boss is { } b) Boss = value?.Find(b.Name, b.Level); }
+    }
     public Boss? Boss { get; private set; }
     public string RawName = "";
     string? _name;   // known even when the level is unreadable, e.g. because something covers it

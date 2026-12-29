@@ -1,0 +1,264 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Media;
+using System.Windows.Threading;
+
+namespace StygianDps;
+
+/// <summary>The app itself: live DPS, past runs and every setting. The in-game overlay is optional and switched on from here.</summary>
+sealed class MainWindow : Window
+{
+    sealed record Run(string Date, string Boss, string Level, string Result, string Time, string Dealt, string Dps);
+
+    readonly Config _cfg; readonly Live _live; readonly Overlay _overlay;
+    readonly DpsPanel _panel = new(alwaysFull: true);
+    readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap, Margin = new(0, 8, 0, 8) };
+    readonly CheckBox _show = new() { Content = "Show overlay in game", VerticalAlignment = VerticalAlignment.Center };
+    readonly Button _move = new() { MinWidth = 120 };
+    readonly ListView _runs = new();
+    readonly TextBlock _noRuns = new() { Text = "No runs yet. Each attempt is added here when it ends.", TextWrapping = TextWrapping.Wrap, Margin = new(0, 8, 0, 0) };
+    readonly ComboBox _boss = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
+    readonly TextBox _hp = new() { MinWidth = 130 };
+    readonly TextBlock _hpInfo = Hint("");
+    DateTime _runsRead; double _saveAt = double.NaN;
+    BossDb? _listed;
+    readonly Stopwatch _clock = Stopwatch.StartNew();
+
+    public MainWindow(Config cfg, Live live, Overlay overlay)
+    {
+        _cfg = cfg; _live = live; _overlay = overlay;
+        Title = "Stygian DPS"; MinWidth = 360; MinHeight = 420; Width = cfg.WindowWidth; Height = cfg.WindowHeight;
+#pragma warning disable WPF0001   // the built-in Windows 11 look is still marked as experimental
+        ThemeMode = ThemeMode.Dark;
+#pragma warning restore WPF0001
+        if (cfg.WindowLeft is double x && cfg.WindowTop is double y && OnScreen(x, y)) { Left = x; Top = y; }
+        else WindowStartupLocation = WindowStartupLocation.CenterScreen;
+
+        var tabs = new TabControl { Margin = new(12) };
+        foreach (var (name, page) in new[] { ("Live", LivePage()), ("Runs", RunsPage()), ("Settings", SettingsPage()) })
+            tabs.Items.Add(new TabItem { Header = name, Content = page });
+        Content = tabs;
+
+        overlay.Preview = () => IsActive;
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
+        timer.Tick += (_, _) => Refresh(); timer.Start();
+        Refresh();
+        Closing += (_, _) =>
+        {
+            var r = RestoreBounds;   // the normal size, also when closed while minimized
+            if (!r.IsEmpty) (cfg.WindowLeft, cfg.WindowTop, cfg.WindowWidth, cfg.WindowHeight) = (r.Left, r.Top, r.Width, r.Height);
+            cfg.Save();
+        };
+    }
+
+    static bool OnScreen(double x, double y) =>
+        x > SystemParameters.VirtualScreenLeft - 50 && x < SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth - 100 &&
+        y > SystemParameters.VirtualScreenTop - 10 && y < SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight - 50;
+
+    public void BringBack()
+    {
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        Activate();
+    }
+
+    UIElement LivePage()
+    {
+        OnToggle(_show, on => { if (on == _cfg.ShowOverlay) return; _cfg.ShowOverlay = on; if (!on && _overlay.Moving) _overlay.ToggleMove(); SaveSoon(); });
+        _move.Click += (_, _) => _overlay.ToggleMove();
+        var row = new DockPanel(); DockPanel.SetDock(_move, Dock.Right); row.Children.Add(_move); row.Children.Add(_show);
+        var bottom = new StackPanel(); bottom.Children.Add(_status); bottom.Children.Add(row);
+        var page = new DockPanel { Margin = new(0, 12, 0, 0) };
+        DockPanel.SetDock(bottom, Dock.Bottom); page.Children.Add(bottom);
+        page.Children.Add(new Viewbox { Child = _panel, VerticalAlignment = VerticalAlignment.Top });   // grows with the window
+        return page;
+    }
+
+    UIElement RunsPage()
+    {
+        var grid = new GridView();
+        foreach (var (head, field) in new[] { ("Date", "Date"), ("Boss", "Boss"), ("Lv.", "Level"), ("Time", "Time"), ("Average DPS", "Dps"), ("Result", "Result"), ("Dealt", "Dealt") })
+            grid.Columns.Add(new GridViewColumn { Header = head, DisplayMemberBinding = new Binding(field) });
+        _runs.View = grid;
+        AutomationProperties.SetName(_runs, "Runs");
+        var open = new Button { Content = "Open runs.csv", Margin = new(0, 0, 8, 0) };
+        open.Click += (_, _) => Shell(Live.RunsFile);
+        var folder = new Button { Content = "Open folder" };
+        folder.Click += (_, _) => Shell(AppContext.BaseDirectory);
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new(0, 8, 0, 0) }; row.Children.Add(open); row.Children.Add(folder);
+        var page = new DockPanel { Margin = new(0, 12, 0, 0) };
+        DockPanel.SetDock(row, Dock.Bottom); DockPanel.SetDock(_noRuns, Dock.Top);
+        page.Children.Add(row); page.Children.Add(_noRuns); page.Children.Add(_runs);
+        return page;
+    }
+
+    UIElement SettingsPage()
+    {
+        var p = new StackPanel { Margin = new(0, 4, 12, 0) };
+        p.Children.Add(Head("Overlay"));
+        p.Children.Add(Slide("Size", 0.6, 2.5, 0.05, _cfg.Size, v => $"{Num.Dec(v * 100, 0)} %", v => _cfg.Size = v));
+        p.Children.Add(Slide("Opacity", 0.3, 1, 0.01, _cfg.Opacity, v => $"{Num.Dec(v * 100, 0)} %", v => _cfg.Opacity = v));
+        p.Children.Add(Check("Hide the overlay from recordings and screenshots", _cfg.HideFromRecordings, v => _cfg.HideFromRecordings = v));
+        var reset = new Button { Content = "Reset overlay position", Margin = new(0, 6, 0, 0) };
+        reset.Click += (_, _) => { if (_overlay.Moving) _overlay.ToggleMove(); var d = new Config(); (_cfg.X, _cfg.Y) = (d.X, d.Y); SaveSoon(); };
+        p.Children.Add(reset);
+
+        p.Children.Add(Head("Boss max HP"));
+        p.Children.Add(Hint("Comes from lunaris.moe. Change it only if it is wrong for a boss."));
+        AutomationProperties.SetName(_boss, "Boss"); AutomationProperties.SetName(_hp, "Max HP");
+        _boss.SelectionChanged += (_, _) => ShowHp();
+        p.Children.Add(_boss);
+        var save = new Button { Content = "Save", Margin = new(8, 0, 0, 0) }; save.Click += (_, _) => SaveHp(_hp.Text);
+        var use = new Button { Content = "Use default", Margin = new(8, 0, 0, 0) }; use.Click += (_, _) => SaveHp(null);
+        var row = new WrapPanel { Margin = new(0, 6, 0, 0) }; foreach (var e in new UIElement[] { _hp, save, use }) row.Children.Add(e);
+        p.Children.Add(row); p.Children.Add(_hpInfo);
+
+        p.Children.Add(Head("Reading the game"));
+        p.Children.Add(Slide("Screenshots per second", 5, 60, 1, _cfg.CaptureFps, v => $"{v:0}", v => _cfg.CaptureFps = (int)v));
+        var titles = new TextBox { Text = string.Join("; ", _cfg.WindowTitles), Margin = new(0, 2, 0, 0) };
+        AutomationProperties.SetName(titles, "Game window title");
+        titles.LostFocus += (_, _) =>
+        {
+            var t = titles.Text.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            _cfg.WindowTitles = t.Length > 0 ? t : new Config().WindowTitles;
+            titles.Text = string.Join("; ", _cfg.WindowTitles); SaveSoon();
+        };
+        p.Children.Add(new TextBlock { Text = "Game window title", Margin = new(0, 8, 0, 2) }); p.Children.Add(titles);
+        p.Children.Add(Hint("Separate several titles with a semicolon. Leave empty for the default."));
+
+        p.Children.Add(Head("Keyboard shortcuts"));
+        p.Children.Add(Check("Use keyboard shortcuts", _cfg.Hotkeys, v => _cfg.Hotkeys = v));
+        p.Children.Add(Hint("Ctrl+Alt+M  move the overlay\nCtrl+Alt+H  show or hide the overlay\nCtrl+Alt+Q  close the app"));
+        return new ScrollViewer { Content = p, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+    }
+
+    void Refresh()
+    {
+        if (_clock.Elapsed.TotalSeconds > _saveAt) { _saveAt = double.NaN; _cfg.Save(); }
+        if (WindowState == WindowState.Minimized || _live.Latest is not { } s) return;
+
+        _panel.Update(s, s.Error ?? "");
+        _show.IsChecked = _cfg.ShowOverlay;
+        _move.Content = _overlay.Moving ? "Done moving" : "Move overlay";
+        _move.IsEnabled = s.GameFound || _overlay.Moving;
+        (_status.Text, _status.Foreground) =
+            !s.GameFound ? ("Waiting for Genshin Impact. Run it in borderless or windowed mode.", DpsPanel.Gold) :
+            _overlay.Moving ? ("Drag the overlay in the game, then click Done moving.", DpsPanel.Gold) :
+            _overlay.InTheWayOf != "" ? ($"The overlay is in the way of: {_overlay.InTheWayOf}. Please move it.", DpsPanel.Red) :
+            !s.Reading ? ("Paused: something is in front of the boss HP bar.", DpsPanel.Gold) :
+            ("Reading the game.", DpsPanel.Green);
+
+        if (_live.Db is { } db && db != _listed) ListBosses(db);
+        var changed = File.GetLastWriteTimeUtc(Live.RunsFile);
+        if (changed != _runsRead) { _runsRead = changed; ReadRuns(); }
+    }
+
+    void ReadRuns()
+    {
+        var rows = new List<Run>();
+        try
+        {
+            using var f = new StreamReader(new FileStream(Live.RunsFile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete), Encoding.UTF8);
+            f.ReadLine();
+            while (f.ReadLine() is string line)
+            {
+                var c = line.Split(';');
+                if (c.Length >= 8) rows.Add(new(c[0].Length >= 16 ? c[0][5..16] : c[0], c[1], c[2], c[3], c[4] + " s", c[5] + " %", c[7]));
+            }
+        }
+        catch (IOException) { }   // not there yet, or being written: the next change is picked up again
+        rows.Reverse();
+        _runs.ItemsSource = rows;
+        _noRuns.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        _runs.Visibility = rows.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        // Auto-sized columns only measure themselves once, so make them do it again.
+        foreach (var c in ((GridView)_runs.View).Columns) { c.Width = 0; c.Width = double.NaN; }
+    }
+
+    void ListBosses(BossDb db)
+    {
+        int keep = Math.Max(0, _boss.SelectedIndex);
+        bool first = _listed == null;
+        _listed = db;
+        var list = db.Bosses.OrderByDescending(b => b.Level).ThenBy(b => b.Name).ToList();
+        _boss.ItemsSource = list.Select(b => $"{b.Name}  Lv. {b.Level}").ToList();
+        _boss.Tag = list;
+        _boss.SelectedIndex = first ? 0 : keep;
+        ShowHp();
+    }
+
+    Boss? Picked => _boss.Tag is List<Boss> l && _boss.SelectedIndex >= 0 && _boss.SelectedIndex < l.Count ? l[_boss.SelectedIndex] : null;
+
+    void ShowHp()
+    {
+        if (Picked is not { } b || _listed == null) return;
+        double std = _listed.DefaultHp(b);
+        _hp.Text = Num.Int(b.MaxHp);
+        _hpInfo.Text = b.MaxHp == std ? "Using the lunaris.moe value." : $"Using your value. lunaris.moe says {Num.Int(std)}.";
+    }
+
+    /// <param name="text">The new max HP, or null to go back to the lunaris.moe value.</param>
+    void SaveHp(string? text)
+    {
+        if (Picked is not { } b) return;
+        // The capture thread reads the old dictionary, so replace it instead of changing it.
+        var all = new Dictionary<string, double>(_cfg.HpOverrides);
+        if (text == null) all.Remove(b.Key);
+        else
+        {
+            string digits = new(text.Where(c => !char.IsWhiteSpace(c)).ToArray());
+            if (!double.TryParse(digits.Replace(',', '.'), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out double hp) || hp < 1)
+            { _hpInfo.Text = "Enter a number, for example 20 201 856."; return; }
+            all[b.Key] = Math.Round(hp);
+        }
+        _cfg.HpOverrides = all; _cfg.Save();
+        _live.ReloadBosses();
+    }
+
+    void SaveSoon() => _saveAt = _clock.Elapsed.TotalSeconds + 0.7;   // sliders change many times per second
+
+    static void Shell(string path)
+    {
+        try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or FileNotFoundException) { MessageBox.Show(e.Message, "Stygian DPS"); }
+    }
+
+    static TextBlock Head(string t) => new() { Text = t, FontSize = 16, FontWeight = FontWeights.SemiBold, Margin = new(0, 16, 0, 6) };
+    static TextBlock Hint(string t) => new() { Text = t, FontSize = 12, Foreground = DpsPanel.Dim, TextWrapping = TextWrapping.Wrap, Margin = new(0, 2, 0, 6) };
+
+    CheckBox Check(string text, bool on, Action<bool> set)
+    {
+        var c = new CheckBox { Content = text, IsChecked = on };
+        OnToggle(c, v => { set(v); _overlay.ApplySettings(); SaveSoon(); });
+        return c;
+    }
+
+    // Not Click: screen readers toggle a checkbox without clicking it.
+    static void OnToggle(CheckBox c, Action<bool> set)
+    {
+        c.Checked += (_, _) => set(true);
+        c.Unchecked += (_, _) => set(false);
+    }
+
+    UIElement Slide(string text, double min, double max, double step, double value, Func<double, string> show, Action<double> set)
+    {
+        var g = new Grid { Margin = new(0, 2, 0, 2) };
+        foreach (var w in new[] { new GridLength(150), new GridLength(1, GridUnitType.Star), new GridLength(52) }) g.ColumnDefinitions.Add(new() { Width = w });
+        var label = new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center };
+        var s = new Slider { Minimum = min, Maximum = max, TickFrequency = step, SmallChange = step, LargeChange = step * 5, IsSnapToTickEnabled = true, Value = value, VerticalAlignment = VerticalAlignment.Center };
+        var v = new TextBlock { Text = show(value), VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
+        AutomationProperties.SetName(s, text);
+        s.ValueChanged += (_, e) => { double r = Math.Round(e.NewValue, 3); set(r); v.Text = show(r); SaveSoon(); };
+        Grid.SetColumn(s, 1); Grid.SetColumn(v, 2);
+        g.Children.Add(label); g.Children.Add(s); g.Children.Add(v);
+        return g;
+    }
+}

@@ -4,11 +4,16 @@ using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Threading.Tasks;
 
 namespace StygianDps;
 
-sealed record Boss(string Name, int Level, double MaxHp);
+sealed record Boss(string Name, int Level, double MaxHp)
+{
+    /// <summary>How the boss is named in config.json's HpOverrides.</summary>
+    [JsonIgnore] public string Key => $"{Name}@{Level}";
+}
 
 /// <summary>Boss max HP per level for one Stygian season, from lunaris.moe. Fetched once per season, then cached.</summary>
 sealed class BossDb
@@ -19,7 +24,12 @@ sealed class BossDb
     public readonly int Season;
     public readonly List<Boss> Bosses = new();
 
+    readonly Dictionary<string, double> _defaults = new();
+
     BossDb(int season) => Season = season;
+
+    /// <summary>Max HP according to lunaris.moe, whatever the override.</summary>
+    public double DefaultHp(Boss b) => _defaults.GetValueOrDefault(b.Key, b.MaxHp);
 
     public static int SeasonAt(DateTime when) => FirstSeason + (int)((when - FirstStart).TotalDays / SeasonDays);
 
@@ -28,7 +38,11 @@ sealed class BossDb
     {
         var db = await LoadAsync(season, cacheDir);
         for (int i = 0; i < db.Bosses.Count; i++)
-            if (overrides.TryGetValue($"{db.Bosses[i].Name}@{db.Bosses[i].Level}", out var hp)) db.Bosses[i] = db.Bosses[i] with { MaxHp = hp };
+        {
+            var b = db.Bosses[i];
+            db._defaults[b.Key] = b.MaxHp;
+            if (overrides.TryGetValue(b.Key, out var hp)) db.Bosses[i] = b with { MaxHp = hp };
+        }
         return db;
     }
 

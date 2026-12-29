@@ -15,6 +15,13 @@ sealed class Config
     public double Size { get; set; } = 1.35;
     public double Opacity { get; set; } = 0.88;
     public int CaptureFps { get; set; } = 20;
+    public bool ShowOverlay { get; set; } = true;
+    public bool Hotkeys { get; set; } = true;
+    /// <summary>App window. No position means centred.</summary>
+    public double? WindowLeft { get; set; }
+    public double? WindowTop { get; set; }
+    public double WindowWidth { get; set; } = 610;
+    public double WindowHeight { get; set; } = 600;
     /// <summary>Hide the overlay from OBS / screenshots (Windows display affinity).</summary>
     public bool HideFromRecordings { get; set; } = false;
     /// <summary>Manual max HP, e.g. { "Some Boss@110": 12345678 }, wins over lunaris data.</summary>

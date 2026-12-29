@@ -12,13 +12,18 @@ Quit a running overlay before rebuilding, otherwise its files are locked.
 
 Start it before or during a fight. Run the game in **borderless / windowed** mode.
 
-| Hotkey | |
-|---|---|
-| Ctrl+Alt+M | unlock to drag, press again to lock and save the position |
-| Ctrl+Alt+H | hide / show |
-| Ctrl+Alt+Q | quit (also in the tray icon menu) |
+It is a normal window that can be resized or minimized to the taskbar, and it keeps working while minimized:
 
-Next to the exe: `config.json` (position, size, opacity, HP overrides), `runs.csv` (one row per attempt), `cache/` (boss HP).
+- **Live**: DPS of the current fight, and the in-game overlay: show or hide it, or move it by dragging.
+- **Runs**: past attempts from `runs.csv`.
+- **Settings**: overlay size, opacity and hiding from recordings, boss max HP, screenshots per second, game window title.
+
+Closing the window closes the app. The fight is still read while you click around in another window, as long as nothing is in
+front of the boss HP bar.
+
+Optional shortcuts (can be switched off in Settings): Ctrl+Alt+M move the overlay, Ctrl+Alt+H show / hide it, Ctrl+Alt+Q close the app.
+
+Next to the exe: `config.json` (all settings), `runs.csv` (one row per attempt), `cache/` (boss HP).
 
 ## How it works
 
