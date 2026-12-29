@@ -13,6 +13,7 @@ sealed class UpdateBar : Border
     readonly Button _update = new() { Content = "Update now", Margin = new(8, 0, 0, 0) };
     readonly Button _news = new() { Content = "What's new", Margin = new(8, 0, 0, 0) };
     readonly Button _later = new() { Content = "Later", Margin = new(8, 0, 0, 0) };
+    readonly ProgressBar _bar = new() { Height = 6, Margin = new(0, 6, 4, 0), Visibility = Visibility.Collapsed };
     readonly Action _close;
     Updater.Release? _release;
 
@@ -25,7 +26,9 @@ sealed class UpdateBar : Border
         Background = new SolidColorBrush(Color.FromArgb(0x26, 0xFF, 0xCE, 0x8C)); CornerRadius = new(6); Padding = new(12, 8, 8, 8); Margin = new(12, 12, 12, 0);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal };
         foreach (var b in new[] { _update, _news, _later }) buttons.Children.Add(b);
-        var row = new DockPanel(); DockPanel.SetDock(buttons, Dock.Right); row.Children.Add(buttons); row.Children.Add(_text);
+        var row = new DockPanel(); DockPanel.SetDock(buttons, Dock.Right); row.Children.Add(buttons);
+        System.Windows.Automation.AutomationProperties.SetName(_bar, "Download progress");
+        var left = new StackPanel { VerticalAlignment = VerticalAlignment.Center }; left.Children.Add(_text); left.Children.Add(_bar); row.Children.Add(left);
         Child = row;
         _update.Click += async (_, _) => await Install();
         _news.Click += (_, _) => open(Updater.Page);
@@ -50,14 +53,24 @@ sealed class UpdateBar : Border
         _update.IsEnabled = _later.IsEnabled = false;
         try
         {
-            _text.Text = "Downloading…";
-            await Updater.Install(_release!, new Progress<double>(p => { if (!Updater.RestartDue) _text.Text = $"Downloading… {Num.Dec(p * 100, 0)} %"; }));
+            _bar.Maximum = _release!.Size; _bar.Visibility = Visibility.Visible;
+            Show(0);
+            await Updater.Install(_release, new Progress<long>(Show));
             _close();
         }
         catch (Exception e)
         {
             _text.Text = $"The update did not work: {e.Message} You can get it from \"What's new\" instead.";
             _update.IsEnabled = _later.IsEnabled = true;
+            _bar.Visibility = Visibility.Collapsed;
         }
+
+        void Show(long bytes)
+        {
+            if (_update.IsEnabled) return;   // a late report, after an error message
+            _bar.Value = bytes;
+            _text.Text = $"Downloading version {_release!.Version}: {Mb(bytes)} of {Mb(_release.Size)} MB";
+        }
+        static string Mb(long bytes) => Num.Dec(bytes / 1048576.0);   // as Windows and GitHub count them
     }
 }

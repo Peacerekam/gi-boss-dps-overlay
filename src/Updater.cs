@@ -59,7 +59,8 @@ static class Updater
     }
 
     /// <summary>Downloads the release and puts it in the place of this exe. If anything goes wrong, this version stays.</summary>
-    public static async Task Install(Release r, IProgress<double> progress)
+    /// <param name="progress">Gets the number of bytes so far.</param>
+    public static async Task Install(Release r, IProgress<long> progress)
     {
         try
         {
@@ -76,7 +77,7 @@ static class Updater
                     if ((done += n) > r.Size) break;
                     hash.AppendData(buffer, 0, n);
                     await to.WriteAsync(buffer.AsMemory(0, n));
-                    progress.Report((double)done / r.Size);
+                    progress.Report(done);
                 }
                 if (done != r.Size || !Convert.ToHexString(hash.GetHashAndReset()).Equals(r.Sha256, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException("The download is incomplete or damaged.");
