@@ -1,0 +1,39 @@
+# Stygian DPS overlay
+
+C#/WPF overlay that shows DPS in Genshin's Stygian Onslaught by reading the screen. See README.md for usage, how each class fits in, and known limits.
+
+## Hard limits
+
+- Screenshots only. Never inject DLLs, read packets, or open the game process or its memory.
+- The overlay stays click-through and never takes focus.
+
+## Build and test
+
+    dotnet build -c Release -o bin/out
+    bin/out/StygianDps.exe --replay "<recording.mp4>" | cat
+
+- A running overlay locks `bin/out`. Ask the user to quit it, or build to a temp folder with `-o`; don't kill it.
+- `bin/out` also holds the user's `config.json` and `runs.csv`. Never delete it wholesale.
+- Replay runs the same pipeline as live, so there are no other tests: replay several recordings after any change to reading or tracking code, and compare clear times with the game's results screen.
+- Replay does not cover screen capture or the overlay window. `--window "<title>"` runs the live path on any window, such as a video player.
+
+## Reading the HUD
+
+- Must work at any resolution. Coordinates are 2560x1440 reference pixels scaled through `Region` / `Frame.Scale`; never use raw screen pixels. Check with `--height 1080` and `--height 720`.
+- Only 16:9 has been checked. 4K, 16:10 and ultrawide positions are assumptions.
+- Never base a rule on one frame. Recordings can contain generated frames (e.g. NVIDIA Smooth Motion) with a smeared or half-dissolved HUD, and OCR can misread the same digit several times in a row.
+- Third-party overlays (e.g. the RTSS stats box) may be on screen. They are not part of the game.
+
+## Game behaviour that is easy to get wrong
+
+- The yellow part of the HP bar is damage already dealt, not HP.
+- The bar hides during burst cutscenes while the timer stays visible. That is not the end of a fight.
+- A dimmed HUD is the Continue / Retry / Abandon menu, and the countdown is paused.
+- After a kill the HUD vanishes at full brightness, sometimes from high HP in one hit. Low HP is not proof of a kill.
+- The last timer digit can change at the moment of the kill, so the official time comes from the results screen.
+- Time limits differ by difficulty: 120 s seen on Dire, 600 s on Hard.
+
+## Conventions
+
+- Numbers shown to the user or written to `runs.csv` use `Num`: space for thousands, comma for decimals.
+- Changes go on a branch, and are merged into `main` once checked on recordings and, where it matters, in the live game.
