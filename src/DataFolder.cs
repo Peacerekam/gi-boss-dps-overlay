@@ -22,7 +22,7 @@ static class DataFolder
         try
         {
             Directory.CreateDirectory(data);
-            File.Create(Path.Combine(data, ".write-test"), 1, FileOptions.DeleteOnClose).Dispose();
+            File.Create(Path.Combine(data, $".write-test-{Environment.ProcessId}"), 1, FileOptions.DeleteOnClose).Dispose();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
