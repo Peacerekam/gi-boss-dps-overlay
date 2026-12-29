@@ -32,12 +32,13 @@ Needs the .NET 11 SDK, ffmpeg in PATH (replay only) and Windows' English OCR lan
 - Only 16:9 has been checked. 4K, 16:10 and ultrawide positions are assumptions.
 - Never base a rule on one frame. Recordings can contain generated frames (e.g. NVIDIA Smooth Motion) with a smeared or half-dissolved HUD, and OCR can misread the same digit several times in a row.
 - Third-party overlays (e.g. the RTSS stats box) may be on screen. They are not part of the game.
+- Our own overlay is in the screenshots too. If it covers the boss name, level, bar or timer, that part can't be read.
 
 ## Game behaviour that is easy to get wrong
 
 - The yellow part of the HP bar is damage already dealt, not HP.
 - The bar hides during burst cutscenes while the timer stays visible. That is not the end of a fight.
-- A dimmed HUD is the Continue / Retry / Abandon menu, and the countdown is paused.
+- A dimmed HUD is the Continue / Retry / Abandon menu, and the countdown is paused. A red arena fading out after a kill has the same colours, so compare the bar with its surroundings.
 - After a kill the HUD vanishes at full brightness, sometimes from high HP in one hit. Low HP is not proof of a kill.
 - The last timer digit can change at the moment of the kill, so the official time comes from the results screen.
 - Time limits differ by difficulty: 120 s seen on Dire, 600 s on Hard.

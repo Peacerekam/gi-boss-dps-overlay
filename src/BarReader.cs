@@ -52,7 +52,8 @@ static class BarReader
 
     /// <summary>
     /// True if a bar of the given length is still there but darkened, which is how the HUD looks behind the pause menu.
-    /// After a kill the HUD breaks apart at full brightness instead.
+    /// After a kill the HUD breaks apart at full brightness instead, but a red arena fading to black behind it can have
+    /// the same colour as a dimmed bar, so the bar must also stand out from what is right above and below it.
     /// </summary>
     public static bool IsDimmed(Frame f, double fraction)
     {
@@ -62,15 +63,17 @@ static class BarReader
         len = Math.Max(6, len * 0.45);
         int y = (int)Math.Round(CentreY * s), min = 255, max = 0;
         const int n = 16;
-        int ok = 0;
+        int ok = 0, contrast = 0, off = (int)Math.Round(15 * s);
+        int Redness(int x, int y) { int i = (y * f.Width + x) * 4; return f.Data[i + 2] - f.Data[i + 1]; }
         for (int k = 0; k < n; k++)
         {
             int x = (int)((Left + 3 + (len - 6) * k / (n - 1)) * s), i = (y * f.Width + x) * 4;
+            contrast += Redness(x, y) - (Redness(x, y - off) + Redness(x, y + off)) / 2;
             int b = f.Data[i], g = f.Data[i + 1], r = f.Data[i + 2];
             if (r is < 30 or > 215 || r < 1.5 * g || Math.Abs(g - b) > 0.25 * r) continue;
             ok++;
             min = Math.Min(min, r); max = Math.Max(max, r);
         }
-        return ok >= 13 && max - min < 45;
+        return ok >= 13 && max - min < 45 && contrast > 20 * n;   // seen: 40+ in the menu, up to 10 in a red arena
     }
 }

@@ -69,6 +69,8 @@ sealed class FightTracker
         double dt = double.IsNaN(_lastUpdate) ? 0 : t - _lastUpdate;
         _lastUpdate = t;
         if (AwaitingTime && (officialTime != null || t > _settleUntil || bar.Visible)) Settle(officialTime);
+        // The HUD is back after the menu and a loading screen: this is the next attempt.
+        if (_menu && State == FightState.Fighting && t - _lastHud > 1 && (bar.Visible || timer != null)) Finish(FightState.Aborted);
         if (timer is int r) UpdateClock(t, r);
         if (bar.Visible || timer != null) { _lastHud = t; _menu = false; }
 
@@ -93,14 +95,14 @@ sealed class FightTracker
         if (bar.Visible) UpdateHp(t, bar.Fraction);
 
         double gone = t - _lastHud;
-        AwaitingResult = !_menu && gone > 0.4;
-        if (_menu && gone > 1) Finish(FightState.Aborted);                              // Retry / Abandon was pressed
-        else if (AwaitingResult && title == ResultTitle.Complete)
+        AwaitingResult = gone > 0.4;
+        if (title == ResultTitle.Complete)
         {
             Finish(FightState.Cleared, wait: true);
             _settleUntil = t + 5;
         }
-        else if (AwaitingResult && title == ResultTitle.Failed) Finish(LastTimer <= 1 ? FightState.TimedOut : FightState.Failed);
+        else if (title == ResultTitle.Failed) Finish(LastTimer <= 1 ? FightState.TimedOut : FightState.Failed);
+        else if (_menu && gone > 4) Finish(FightState.Aborted);                         // Retry / Abandon was pressed
         else if (gone > 8) Finish(_sawZero ? FightState.Cleared : FightState.Aborted);  // never saw a result screen
     }
 
@@ -173,8 +175,12 @@ sealed class FightTracker
         if (!wait) Finished?.Invoke();
     }
 
-    /// <summary>End of input: report a result that is still waiting for its official time.</summary>
-    public void Flush() { if (AwaitingTime) Settle(null); }
+    /// <summary>End of input: report a result that is still waiting for its official time or for the menu to be left.</summary>
+    public void Flush()
+    {
+        if (AwaitingTime) Settle(null);
+        else if (_menu && State == FightState.Fighting) Finish(FightState.Aborted);
+    }
 
     /// <summary>
     /// The last countdown digit often changes at the very moment of the kill, so our own time can be 1 s off.

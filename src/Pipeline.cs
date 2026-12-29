@@ -11,6 +11,7 @@ sealed class Pipeline
     public BossDb? Db;
     public Boss? Boss { get; private set; }
     public string RawName = "";
+    string? _name;   // known even when the level is unreadable, e.g. because something covers it
     public BarReading Bar;
     public int? Timer;
 
@@ -18,7 +19,7 @@ sealed class Pipeline
     readonly List<Boss> _votes = new();
     double _nextTimer, _nextName, _nextResult;
 
-    public Pipeline() => Tracker.Started += () => { _votes.Clear(); Boss = null; };
+    public Pipeline() => Tracker.Started += () => { _votes.Clear(); Boss = null; _name = null; };
 
     /// <param name="results">Fetches the results-screen region; only called after a fight has ended.</param>
     public void Process(Frame f, double t, Func<Frame?> results)
@@ -32,7 +33,7 @@ sealed class Pipeline
         (ResultTitle Title, int? Seconds) result = default;
         if ((Tracker.AwaitingResult || Tracker.AwaitingTime) && t >= _nextResult && results() is Frame rf)
         {
-            result = _ocr.ReadResults(rf, Boss?.Name, Tracker.TimeLimit - Tracker.LastTimer);
+            result = _ocr.ReadResults(rf, Boss?.Name ?? _name, Tracker.TimeLimit - Tracker.LastTimer);
             _nextResult = t + 0.25;
         }
         Tracker.Update(t, Bar, Timer, dimmed, result.Title, result.Seconds);
@@ -42,7 +43,8 @@ sealed class Pipeline
             _nextName = t + 0.4;
             RawName = _ocr.ReadName(f);
             int? level = _ocr.ReadLevel(f);
-            if (Db.MatchName(RawName) is string n && level is int l && Db.Find(n, l) is Boss b)
+            _name = Db.MatchName(RawName) ?? _name;
+            if (_name is string n && level is int l && Db.Find(n, l) is Boss b)
             {
                 _votes.Add(b);
                 Boss = _votes.GroupBy(v => v).OrderByDescending(g => g.Count()).First().Key;
