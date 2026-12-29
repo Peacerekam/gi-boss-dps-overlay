@@ -37,7 +37,7 @@ sealed class Config
     /// <summary>Manual max HP, e.g. { "Some Boss@110": 12345678 }, wins over everything else.</summary>
     public Dictionary<string, double> HpOverrides { get; set; } = new();
 
-    static string FilePath => Path.Combine(AppContext.BaseDirectory, "config.json");
+    static string FilePath => Path.Combine(DataFolder.Root, "config.json");
     static readonly JsonSerializerOptions Opts = new() { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     public static Config Load()

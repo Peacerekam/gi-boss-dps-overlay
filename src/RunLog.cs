@@ -11,8 +11,8 @@ namespace GiBossDps;
 /// <summary>Past attempts: a row each in runs.csv, and the course of each fight in a file of its own in the folder "runs".</summary>
 static class RunLog
 {
-    public static readonly string CsvFile = Path.Combine(AppContext.BaseDirectory, "runs.csv");
-    static readonly string Folder = Path.Combine(AppContext.BaseDirectory, "runs");
+    public static readonly string CsvFile = Path.Combine(DataFolder.Root, "runs.csv");
+    static readonly string Folder = Path.Combine(DataFolder.Root, "runs");
     const string DateFormat = "yyyy-MM-dd HH:mm:ss";
 
     public static void Add(FightTracker k, Boss? b, DateTime when)

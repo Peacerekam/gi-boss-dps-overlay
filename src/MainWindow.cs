@@ -177,7 +177,7 @@ sealed class MainWindow : Window
         var open = new Button { Content = "Open runs.csv", Margin = new(0, 0, 8, 0) };
         open.Click += (_, _) => Shell(RunLog.CsvFile); open.SetBinding(IsEnabledProperty, new Binding("IsEnabled") { Source = _clear });
         var folder = new Button { Content = "Open folder" };
-        folder.Click += (_, _) => Shell(AppContext.BaseDirectory);
+        folder.Click += (_, _) => Shell(DataFolder.Root);
         var yes = new Button { Content = "Clear", Margin = new(0, 0, 8, 0) };
         yes.Click += (_, _) => { AskClear(false); ClearRuns(); };
         var no = new Button { Content = "Cancel" };

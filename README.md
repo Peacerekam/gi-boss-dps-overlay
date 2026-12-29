@@ -6,10 +6,11 @@ It does not open the game process, inject anything or look at network traffic.
 
 ## Run
 
-Quit a running overlay before rebuilding, otherwise its files are locked.
+    dotnet publish -p:PublishProfile=standalone
 
-    dotnet build -c Release -o bin/out
-    bin/out/GiBossDps.exe
+This makes `bin/publish/GiBossDps.exe`, a single file that runs on 64-bit Windows 10 (2004) or later without .NET. Copy it into a folder of its own
+and start it there: it keeps its data next to itself. To update, close the app and replace the exe. On the first start of each version it unpacks itself to a
+temporary folder (about 170 MB).
 
 Start it before or during a fight. Run the game in **borderless / windowed** mode.
 
@@ -34,7 +35,7 @@ front of the boss HP bar.
 
 Optional shortcuts (can be switched off in Settings): Ctrl+Alt+M move the overlay, Ctrl+Alt+H show / hide it, Ctrl+Alt+Q close the app.
 
-Next to the exe: `config.json` (all settings), `runs.csv` (one row per attempt), `runs/` (boss HP and active character
+In the folder `data` next to the exe (or `%LOCALAPPDATA%\GiBossDps` if the app may not write there): `config.json` (all settings), `runs.csv` (one row per attempt), `runs/` (boss HP and active character
 over time, one file per attempt), `cache/` (boss HP).
 
 ## How it works
@@ -70,10 +71,11 @@ over time, one file per attempt), `cache/` (boss HP).
 
 ## Test on a recording (needs ffmpeg in PATH)
 
-    bin/out/GiBossDps.exe --replay "C:\path\to\recording.mp4" | Out-Host   # results per attempt (Git Bash: | cat)
-    bin/out/GiBossDps.exe --window "Some Player Title"                        # live overlay on any window
+    dotnet build -c Release -o bin/test
+    bin/test/GiBossDps.exe --replay "C:\path\to\recording.mp4" | Out-Host   # results per attempt (Git Bash: | cat)
+    bin/test/GiBossDps.exe --window "Some Player Title"                        # live overlay on any window
 
-`--save` adds the attempts to the Runs tab of that build. `--rotations bin/out/runs/*.csv` prints the rotations of saved runs, with and without
+`--save` adds the attempts to the Runs tab of that build. `--rotations bin/out/data/runs/*.csv` prints the rotations of saved runs, with and without
 the help of character swaps. `--csv out.csv` writes every reading, `--start 280` skips ahead, `--height 1080` simulates a lower resolution.
 
 ## Limits

@@ -1,4 +1,4 @@
-# Build output. Also holds config.json, runs.csv and the boss HP cache, which live next to the exe.
+# Build output, and the user's own copy of the app with its data.
 bin/
 obj/
 

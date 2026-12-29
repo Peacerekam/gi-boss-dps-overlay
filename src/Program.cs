@@ -10,11 +10,10 @@ static class Program
     static int Main(string[] args)
     {
         string? Opt(string n) { int i = Array.IndexOf(args, n); return i >= 0 && i + 1 < args.Length ? args[i + 1] : null; }
-        string cache = Path.Combine(AppContext.BaseDirectory, "cache");
         if (Opt("--replay") is string file)
         {
             Console.OutputEncoding = System.Text.Encoding.UTF8;
-            Replay.Run(file, int.Parse(Opt("--height") ?? "1440"), double.Parse(Opt("--start") ?? "0", System.Globalization.CultureInfo.InvariantCulture), Opt("--csv"), cache, args.Contains("--save")).GetAwaiter().GetResult();
+            Replay.Run(file, int.Parse(Opt("--height") ?? "1440"), double.Parse(Opt("--start") ?? "0", System.Globalization.CultureInfo.InvariantCulture), Opt("--csv"), DataFolder.Cache, args.Contains("--save")).GetAwaiter().GetResult();
             return 0;
         }
 
@@ -33,7 +32,7 @@ static class Program
         if (!first) { Native.AllowSetForegroundWindow(-1); show.Set(); return 1; }
         var cfg = Config.Load();
         var app = new System.Windows.Application { ShutdownMode = System.Windows.ShutdownMode.OnMainWindowClose };
-        var live = new Live(cfg, cache, window);
+        var live = new Live(cfg, DataFolder.Cache, window);
         var overlay = new Overlay(cfg, live);
         var main = new MainWindow(cfg, live, overlay) { ShowActivated = window == null };   // test windows must not take the focus
         app.MainWindow = main;

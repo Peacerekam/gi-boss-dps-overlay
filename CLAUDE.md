@@ -6,7 +6,7 @@ C#/WPF overlay that shows DPS in Genshin's Stygian Onslaught (the main focus) an
 
 - Screenshots only. Never inject DLLs, read packets, or open the game process or its memory.
 - The overlay stays click-through and never takes focus. Everything it can do must also be possible from the app window, without keyboard shortcuts.
-- Fetch lunaris.moe at most once per season (cached in `bin/out/cache`), with the generic user agent and no user data.
+- Fetch lunaris.moe at most once per season (cached in `data/cache` next to the exe), with the generic user agent and no user data.
 
 ## Data flow
 
@@ -20,12 +20,13 @@ A finished fight goes to `RunLog` (row in `runs.csv`, `Timeline` in `runs/`). Th
 
 Needs the .NET 11 SDK, ffmpeg in PATH (replay only) and Windows' English OCR language.
 
-    dotnet build -c Release -o bin/out
-    bin/out/GiBossDps.exe --replay "<recording.mp4>" | Out-Host   # PowerShell; in Git Bash use | cat
+    dotnet build -c Release -o bin/test
+    bin/test/GiBossDps.exe --replay "<recording.mp4>" | Out-Host   # PowerShell; in Git Bash use | cat
 
 - It is a windowed app, so without a pipe it prints nothing.
-- A running overlay locks `bin/out`. Ask the user to quit it, or build to a temp folder with `-o`; don't kill it.
-- `bin/out` also holds the user's `config.json`, `runs.csv` and `runs/`. Never delete it wholesale.
+- `bin/out` is the user's own copy: `GiBossDps.exe` and `data` (settings, runs, boss HP). Never delete `data`, and don't build there. Copy `bin/out/data/cache/season-*.json` to `bin/test/data/cache` so that tests don't download it again.
+- To install: `dotnet publish -p:PublishProfile=standalone`, then copy `bin/publish/GiBossDps.exe` to `bin/out`. A running overlay locks it: ask the user to quit it, don't kill it.
+- Get folders from `DataFolder`, not `AppContext.BaseDirectory`, which is a temporary folder in the standalone exe.
 - Replay runs the same pipeline as live, so there are no other tests: replay several recordings after any change to reading or tracking code, and compare clear times with the game's results screen.
 - To debug a misread, add `--csv out.csv` (every reading, per frame) and compare it with frames extracted by ffmpeg. GPU decoding (`-hwaccel cuda`) needs `-threads 1` before `-i`.
 - After changes to `Rotations`: replay with `--save` into a test build, then `--rotations <files>` shows the starts found with and without character swaps. The two should roughly agree.
