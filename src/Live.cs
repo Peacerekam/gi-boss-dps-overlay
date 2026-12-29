@@ -9,9 +9,10 @@ using System.Threading.Tasks;
 namespace StygianDps;
 
 /// <param name="Foreground">The game is the active window.</param>
+/// <param name="Timed">The fight has a countdown.</param>
 /// <param name="Reading">The boss HUD can be seen, so it is being read. Also true while another window is active next to the game.</param>
-sealed record Snapshot(bool GameFound, bool Foreground, bool Reading, int WinX, int WinY, int WinW, int WinH, double Scale, FightState State, string? Boss, int Level,
-    double MaxHp, bool Other, bool Approx, double Fraction, double Elapsed, int TimeLimit, double AvgRate, double WindowRate, (double T, double Frac)[] History, string? Error, double FrameMs);
+sealed record Snapshot(bool GameFound, bool Foreground, bool Reading, int WinX, int WinY, int WinW, int WinH, double Scale, GameView View, FightState State, string? Boss, int Level,
+    double MaxHp, bool Timed, bool Other, bool Approx, double Fraction, double Elapsed, int TimeLimit, double AvgRate, double WindowRate, (double T, double Frac)[] History, string? Error, double FrameMs);
 
 /// <summary>Background loop: locate the game window, screenshot the HUD strip, run the pipeline, publish a snapshot.</summary>
 sealed class Live
@@ -24,7 +25,7 @@ sealed class Live
     /// <summary>Bosses outside Stygian Onslaught met since the start.</summary>
     public System.Collections.Generic.ICollection<Boss> Others => _pipe.Others.Values;
     /// <summary>Where the overlay is, in the game window. It must not be mistaken for damage numbers.</summary>
-    public volatile object? Cover;   // a System.Windows.Rect, or null if it is not in the screenshots
+    public volatile System.Windows.Rect[] Cover = Array.Empty<System.Windows.Rect>();   // empty if it is not in the screenshots
     readonly Pipeline _pipe;
     volatile bool _reload;
     readonly string _cache;
@@ -33,7 +34,7 @@ sealed class Live
     public Live(Config cfg, string cacheDir, string? titleOverride)
     {
         _cfg = cfg; _cache = cacheDir; _title = titleOverride;
-        _pipe = new Pipeline(Path.Combine(cacheDir, "measured.json")) { Overrides = () => _cfg.HpOverrides };
+        _pipe = new Pipeline(Path.Combine(cacheDir, "measured.json")) { Overrides = () => _cfg.HpOverrides, WatchResults = () => _cfg is { Look: OverlayLook.Game, ShowOverlay: true } };
         new Thread(Loop) { IsBackground = true, Name = "capture", Priority = ThreadPriority.BelowNormal }.Start();
     }
 
@@ -47,7 +48,7 @@ sealed class Live
         catch (Exception e) { Latest = Empty(e.Message); }
     }
 
-    static Snapshot Empty(string? err) => new(false, false, false, 0, 0, 0, 0, 1, FightState.Idle, null, 0, 0, false, false, 1, 0, 120, 0, 0, Array.Empty<(double, double)>(), err, 0);
+    static Snapshot Empty(string? err) => new(false, false, false, 0, 0, 0, 0, 1, GameView.None, FightState.Idle, null, 0, 0, false, false, false, 1, 0, 120, 0, 0, Array.Empty<(double, double)>(), err, 0);
 
     void Run(ref string? error)
     {
@@ -96,7 +97,7 @@ sealed class Live
             var k = pipe.Tracker; var b = pipe.Boss;
             double hp = b?.MaxHp ?? 0;
             ms = clock.Elapsed.TotalSeconds * 1000 - t * 1000;
-            Latest = new(true, fg, reading, o.X, o.Y, rc.R, rc.B, Math.Min(rc.B / 1440.0, rc.R / 2560.0), k.State, b?.Name, b?.Level ?? 0, hp, k.Other, b?.Approx ?? false, k.Fraction, k.Elapsed, k.TimeLimit,
+            Latest = new(true, fg, reading, o.X, o.Y, rc.R, rc.B, Math.Min(rc.B / 1440.0, rc.R / 2560.0), reading ? pipe.View : GameView.None, k.State, b?.Name, b?.Level ?? 0, hp, k.Timed, k.Other, b?.Approx ?? false, k.Fraction, k.Elapsed, k.TimeLimit,
                 k.AverageRate, k.WindowRate, k.History.ToArray(), error, ms);
         }
     }
@@ -104,11 +105,14 @@ sealed class Live
     /// <summary>Blacks out our own overlay.</summary>
     Frame? Blank(Frame? f, Native.RECT rc)
     {
-        if (f == null || Cover is not System.Windows.Rect r) return f;
+        if (f == null) return f;
         var (x, y, _, _) = Region.Field.In(rc.R, rc.B);
-        int x0 = Math.Clamp((int)r.Left - x, 0, f.Width), x1 = Math.Clamp((int)r.Right - x + 1, 0, f.Width);
-        for (int row = Math.Clamp((int)r.Top - y, 0, f.Height); row < Math.Clamp((int)r.Bottom - y + 1, 0, f.Height); row++)
-            Array.Clear(f.Data, (row * f.Width + x0) * 4, (x1 - x0) * 4);
+        foreach (var r in Cover)
+        {
+            int x0 = Math.Clamp((int)r.Left - x, 0, f.Width), x1 = Math.Clamp((int)r.Right - x + 1, 0, f.Width);
+            for (int row = Math.Clamp((int)r.Top - y, 0, f.Height); row < Math.Clamp((int)r.Bottom - y + 1, 0, f.Height); row++)
+                Array.Clear(f.Data, (row * f.Width + x0) * 4, (x1 - x0) * 4);
+        }
         return f;
     }
 

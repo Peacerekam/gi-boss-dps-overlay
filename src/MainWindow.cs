@@ -23,6 +23,12 @@ sealed class MainWindow : Window
 
     readonly Config _cfg; readonly Live _live; readonly Overlay _overlay;
     readonly DpsPanel _panel = new(alwaysFull: true);
+    readonly GamePreview _preview = new() { Margin = new(0, 0, 0, 8) };
+    readonly StackPanel _previewBox = new();
+    readonly TextBlock _previewHint = Hint("");
+    readonly ComboBox _look = new() { MinWidth = 130 };
+    readonly TextBlock _fixedHint = Hint("Place, size and opacity are only for the Panel look, which can be chosen on the Live tab.");
+    readonly List<UIElement> _forPanel = new();   // settings that the in-game look does not have
     readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap, Margin = new(0, 8, 0, 8) };
     readonly CheckBox _show = new() { Content = "Show overlay in game", VerticalAlignment = VerticalAlignment.Center };
     readonly List<Button> _move = new();   // one per tab that has it
@@ -110,11 +116,30 @@ sealed class MainWindow : Window
         var reset = ResetPosition(); reset.Margin = new(8, 0, 0, 0);
         place.Children.Add(MoveButton()); place.Children.Add(reset);
         var row = new DockPanel(); DockPanel.SetDock(place, Dock.Right); row.Children.Add(place); row.Children.Add(_show);
-        var bottom = new StackPanel(); bottom.Children.Add(_status); bottom.Children.Add(row);
+        var bottom = new StackPanel(); bottom.Children.Add(_status); bottom.Children.Add(LookPicker()); bottom.Children.Add(row);
         var page = new DockPanel { Margin = new(0, 12, 0, 0) };
         DockPanel.SetDock(bottom, Dock.Bottom); page.Children.Add(bottom);
+        _previewBox.Children.Add(_previewHint); _previewBox.Children.Add(_preview);
+        DockPanel.SetDock(_previewBox, Dock.Top); page.Children.Add(_previewBox);
         page.Children.Add(new Viewbox { Child = _panel, VerticalAlignment = VerticalAlignment.Top });   // grows with the window
         return page;
+    }
+
+    UIElement LookPicker()
+    {
+        _look.Items.Add("Panel"); _look.Items.Add("In-game");   // same order as OverlayLook
+        _look.SelectedIndex = (int)_cfg.Look;
+        AutomationProperties.SetName(_look, "Overlay look");
+        _look.SelectionChanged += (_, _) =>
+        {
+            if (_overlay.Moving) _overlay.ToggleMove();
+            _cfg.Look = (OverlayLook)_look.SelectedIndex; SaveSoon(); Refresh();
+        };
+        var hint = Hint("Panel can be placed anywhere. In-game blends in with the game's HUD, so its place and size are fixed."); hint.Margin = new(10, 0, 0, 0); hint.VerticalAlignment = VerticalAlignment.Center;
+        var label = new TextBlock { Text = "Overlay look", VerticalAlignment = VerticalAlignment.Center, Margin = new(0, 0, 10, 0) };
+        var row = new DockPanel { Margin = new(0, 0, 0, 8) };
+        foreach (var e in new UIElement[] { label, _look, hint }) row.Children.Add(e);
+        return row;
     }
 
     Button MoveButton()
@@ -125,11 +150,16 @@ sealed class MainWindow : Window
         return b;
     }
 
-    Button ResetPosition() => Button("Reset position", () =>
+    Button ResetPosition()
     {
-        if (_overlay.Moving) _overlay.ToggleMove();
-        var d = new Config(); (_cfg.X, _cfg.Y) = (d.X, d.Y); SaveSoon();
-    });
+        var b = Button("Reset position", () =>
+        {
+            if (_overlay.Moving) _overlay.ToggleMove();
+            var d = new Config(); (_cfg.X, _cfg.Y) = (d.X, d.Y); SaveSoon();
+        });
+        _forPanel.Add(b);
+        return b;
+    }
 
     static Button Button(string text, Action click)
     {
@@ -183,11 +213,14 @@ sealed class MainWindow : Window
     {
         var p = new StackPanel { Margin = new(0, 4, 12, 0) };
         p.Children.Add(Head("Overlay"));
-        p.Children.Add(Slide("Size", 0.6, 2.5, 0.05, _cfg.Size, v => $"{Num.Dec(v * 100, 0)} %", v => _cfg.Size = v, out var size));
-        p.Children.Add(Slide("Opacity", 0.3, 1, 0.01, _cfg.Opacity, v => $"{Num.Dec(v * 100, 0)} %", v => _cfg.Opacity = v, out var opacity));
+        var sizeRow = Slide("Size", 0.6, 2.5, 0.05, _cfg.Size, v => $"{Num.Dec(v * 100, 0)} %", v => _cfg.Size = v, out var size);
+        var opacityRow = Slide("Opacity", 0.3, 1, 0.01, _cfg.Opacity, v => $"{Num.Dec(v * 100, 0)} %", v => _cfg.Opacity = v, out var opacity);
+        p.Children.Add(_fixedHint); p.Children.Add(sizeRow); p.Children.Add(opacityRow);
         p.Children.Add(Check("Hide the overlay from recordings and screenshots", _cfg.HideFromRecordings, v => _cfg.HideFromRecordings = v));
         var look = new WrapPanel();
-        foreach (var b in new[] { MoveButton(), ResetPosition(), Button("Reset size and opacity", () => { var d = new Config(); size.Value = d.Size; opacity.Value = d.Opacity; }) })
+        var resetLook = Button("Reset size and opacity", () => { var d = new Config(); size.Value = d.Size; opacity.Value = d.Opacity; });
+        _forPanel.AddRange(new[] { sizeRow, opacityRow, resetLook });
+        foreach (var b in new[] { MoveButton(), ResetPosition(), resetLook })
         { b.Margin = new(0, 6, 8, 0); look.Children.Add(b); }
         p.Children.Add(look);
 
@@ -227,7 +260,11 @@ sealed class MainWindow : Window
 
         _panel.Update(s, s.Error ?? "");
         _show.IsChecked = _cfg.ShowOverlay;
-        foreach (var b in _move) { b.Content = _overlay.Moving ? "Done moving" : "Move overlay"; b.IsEnabled = s.GameFound || _overlay.Moving; }
+        bool game = _cfg.Look == OverlayLook.Game;
+        _previewBox.Visibility = _fixedHint.Visibility = game ? Visibility.Visible : Visibility.Collapsed;
+        if (game) { _preview.Update(s); _previewHint.Text = s.State == FightState.Idle ? "Overlay in game, with example numbers" : "Overlay in game"; }
+        foreach (var e in _forPanel) { e.IsEnabled = !game; if (e is Grid) e.Opacity = game ? 0.4 : 1; }   // the theme does not grey out sliders
+        foreach (var b in _move) { b.Content = _overlay.Moving ? "Done moving" : "Move overlay"; b.IsEnabled = !game && (s.GameFound || _overlay.Moving); }
         (_status.Text, _status.Foreground) =
             !s.GameFound ? ("Waiting for Genshin Impact. Run it in borderless or windowed mode.", DpsPanel.Gold) :
             _overlay.Moving ? ("Drag the overlay in the game, then click Done moving.", DpsPanel.Gold) :

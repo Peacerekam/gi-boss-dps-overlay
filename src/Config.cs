@@ -2,13 +2,19 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace StygianDps;
+
+/// <summary>Panel: a box that can be placed anywhere. Game: looks like a part of the game's own HUD, so its place and size are fixed.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<OverlayLook>))]
+enum OverlayLook { Panel, Game }
 
 sealed class Config
 {
     /// <summary>Exact window titles to attach to.</summary>
     public string[] WindowTitles { get; set; } = { "Genshin Impact", "原神" };
+    public OverlayLook Look { get; set; } = OverlayLook.Panel;
     /// <summary>Overlay position inside the game window, in 1440p-reference pixels.</summary>
     public double X { get; set; } = 60;
     public double Y { get; set; } = 480;

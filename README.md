@@ -18,6 +18,11 @@ To get it back from the tray, double-click the icon or start the app again.
 
 - **Live**: DPS of the current fight, and the in-game overlay: show or hide it, or move it by dragging. The
   overlay fades away when the DPS has not changed for a minute and comes back with the next fight.
+  Two looks to choose from, with a preview:
+  - *Panel* (default): a box with everything, including a graph. Can be moved, resized and made see-through.
+  - *In-game*: continues the game's own HUD in its font and colours. DPS and estimated clear time sit next to the countdown, boss
+    HP next to the bar, and two more lines below the objectives. It dims and disappears together with the game's HUD, and adds the
+    average DPS to the results screen. Its place and size are fixed.
 - **Runs**: past attempts from `runs.csv`. Clear runs moves that file to the Recycle Bin.
 - **Settings**: overlay size, opacity and hiding from recordings, boss max HP, screenshots per second, game window title.
 
@@ -37,6 +42,9 @@ Next to the exe: `config.json` (all settings), `runs.csv` (one row per attempt),
 4. `FightTracker`: DPS = HP lost / in-game time, so results match the clear time the game shows.
    How a fight ended comes from the game: "Battle Complete" / "Challenge Completed" / "Battle Failed" title, or the
    dimmed Continue / Retry / Abandon menu. That menu pauses the clock.
+
+5. `GameView` (from `Pipeline`): whether the game shows a fight, the pause menu or the results screen, for the in-game look.
+   `Overlay` shows either `DpsPanel` or the pieces of `GameHud`, each in a small window of its own. `Readout` has the numbers for both.
 
 ## Other bosses
 
@@ -64,6 +72,8 @@ Next to the exe: `config.json` (all settings), `runs.csv` (one row per attempt),
 - Boss names are matched in English only.
 - Don't place the overlay over the boss name, `Lv.`, HP bar or timer: it reads the same screen you see.
   It turns red and says what it is in the way of. Not needed with `HideFromRecordings`, which also hides it from itself.
+- The in-game look was only checked on 16:9. On wider windows it expects the objectives at the left edge. Quests with long texts can
+  reach into its lines in the open world.
 - Outside Stygian there is no results screen to read, so "cleared" is a guess: the bar went away below 15 % HP and no menu (e.g. the map) was opened just then. Otherwise it says "ended".
 - Damage into shields does not move the HP bar, so it is not counted.
 - Time limits of 120 s and 600 s are recognised, from the timer itself. If the overlay is started with under 2 minutes left

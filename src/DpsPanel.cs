@@ -63,21 +63,16 @@ sealed class DpsPanel : Border
         if (idle)
         {
             _title.Text = "Stygian DPS"; _status.Text = "waiting for boss"; _status.Foreground = Dim; _dpsUnit.Text = "DPS";
-            _dps.Text = _hp.Text = _recent.Text = _est.Text = _need.Text = "–"; _bar.Width = 0;
+            _dps.Text = _hp.Text = _recent.Text = _est.Text = _need.Text = Readout.None; _bar.Width = 0;
             return;
         }
 
-        bool known = s.MaxHp > 0;
-        // Without a known max HP everything still works, just in % of boss HP.
-        string about = s.Approx ? "~" : "";   // max HP not certain yet
-        string Rate(double r) => known ? about + Num.Int(r * s.MaxHp) : Num.Dec(r * 100, 2) + " %/s";
-        double left = s.TimeLimit - s.Elapsed, est = s.AvgRate > 0 && 1 - s.Fraction > 0.03 ? s.Elapsed + s.Fraction / s.AvgRate : double.NaN;
-
+        var r = Readout.Of(s);
         _title.Text = s.Boss != null ? $"{s.Boss}  Lv. {s.Level}" : "Unknown boss";
-        _dps.Text = Rate(s.AvgRate); _dpsUnit.Text = known ? "DPS" : "";
-        _hp.Text = (known ? about + Num.Int(s.Fraction * s.MaxHp) + "   " : "") + Num.Dec(s.Fraction * 100) + " %";
+        _dps.Text = r.Dps; _dpsUnit.Text = r.Unit;
+        _hp.Text = (r.Hp != "" ? r.Hp + "   " : "") + r.HpShare;
         _bar.Width = W * s.Fraction;
-        _recent.Text = Rate(s.WindowRate);
+        _recent.Text = r.Recent;
         (_status.Text, _status.Foreground) = s.State switch
         {
             FightState.Cleared => ($"cleared {s.Elapsed:0} s", Green),
@@ -87,10 +82,9 @@ sealed class DpsPanel : Border
             FightState.Aborted => ($"reset at {s.Elapsed:0} s", Dim),
             _ => ($"{s.Elapsed:0} s", Dim)
         };
-        bool running = s.State == FightState.Fighting;
-        _est.Text = !running || double.IsNaN(est) ? "–" : est > 600 ? "> 600 s" : $"{est:0} s";
-        _est.Foreground = s.Other ? Fg : running && est > s.TimeLimit ? Red : running && est <= s.TimeLimit ? Green : Fg;
-        _need.Text = running && left > 1 ? Rate(s.Fraction / left) : "–";
+        _est.Text = r.Clear is not double est ? Readout.None : est > Readout.MaxClear ? $"> {Readout.MaxClear:0} s" : $"{est:0} s";
+        _est.Foreground = r.Pace switch { Pace.TooSlow => Red, Pace.InTime => Green, _ => Fg };
+        _need.Text = r.Need;
         Graph(s);
     }
 

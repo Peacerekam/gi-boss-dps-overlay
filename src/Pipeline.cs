@@ -8,6 +8,10 @@ using System.Threading.Tasks;
 
 namespace StygianDps;
 
+/// <summary>What the game shows right now, for looks that behave like a part of its HUD.</summary>
+/// <param name="Summary">The boss HUD is gone after a kill, and there is no results screen.</param>
+enum GameView { None, Fight, Paused, Results, Summary }
+
 /// <summary>Frame in, fight state out. Used unchanged by both the live overlay and video replay.</summary>
 sealed class Pipeline
 {
@@ -35,6 +39,11 @@ sealed class Pipeline
     string? _name;   // known even when the level is unreadable, e.g. because something covers it
     public BarReading Bar;
     public int? Timer;
+
+    public GameView View { get; private set; }
+    /// <summary>Keep looking at the results screen after a fight, to know when it closes.</summary>
+    public Func<bool> WatchResults = () => false;
+    double _endedAt = double.NaN, _nextWatch; int _resultsMissed;
 
     readonly HudOcr _ocr = new();
     readonly List<Boss> _votes = new();
@@ -91,10 +100,33 @@ sealed class Pipeline
         }
         Tracker.Update(t, Bar, Timer, dimmed, result.Title, result.Seconds, !fighting && UntimedBoss(f, t));
 
+        View = Look(t, results);
         if (Tracker.State != FightState.Fighting) return;
         if (Tracker.WantsMenu && corner() is Frame c && BarReader.IsMenu(c)) Tracker.MenuSeen();
         if (Bar.Visible && _votes.Count < 5 && t >= _nextName && Boss is not { Other: true }) Identify(f, t);
         if (Boss is { Unconfirmed: true } b) Measure(b, t, field);
+    }
+
+    GameView Look(double t, Func<Frame?> results)
+    {
+        if (Tracker.State == FightState.Fighting)
+        {
+            _endedAt = double.NaN; _resultsMissed = 0;
+            // Damage numbers can cover the bar for a moment. The countdown is still there then, but not every boss has one.
+            if (Tracker.InMenu || Tracker.HudGone > (Tracker.Timed ? 0.35 : 1.2)) return GameView.None;
+            return Tracker.Paused ? GameView.Paused : GameView.Fight;
+        }
+        if (Tracker.State == FightState.Idle) return GameView.None;
+        if (double.IsNaN(_endedAt)) _endedAt = t;
+        if (Tracker.Other) return Tracker.State == FightState.Cleared && t - _endedAt < 8 ? GameView.Summary : GameView.None;
+
+        // Until the official time is known the numbers can still change.
+        if (Tracker.State is not (FightState.Cleared or FightState.TimedOut or FightState.Failed) || Tracker.AwaitingTime || _resultsMissed >= 2 || !WatchResults()) return GameView.None;
+        if (t < _nextWatch) return View;
+        _nextWatch = t + 0.3;
+        // One frame can be misread, so it takes two to say that the screen was closed.
+        if (results() is Frame f && _ocr.ReadResults(f, null, 0).Title != ResultTitle.None) { _resultsMissed = 0; return GameView.Results; }
+        return ++_resultsMissed >= 2 ? GameView.None : View;
     }
 
     /// <summary>True once a boss has been there for a while without any countdown.</summary>

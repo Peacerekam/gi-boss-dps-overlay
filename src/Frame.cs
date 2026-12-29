@@ -32,6 +32,9 @@ readonly record struct Region(int X, int Y, int W, int H)
     /// <summary>Everything the pipeline ever looks at.</summary>
     public static readonly Region All = new(330, 0, 2200, 1240);
 
+    /// <summary>Same, for parts of the HUD that stay at the left edge of a wide window, like the list of objectives.</summary>
+    public (int X, int Y, int W, int H) InLeft(int clientW, int clientH) => In(clientW, clientH) with { X = (int)Math.Round(X * Math.Min(clientH / 1440.0, clientW / 2560.0)) };
+
     /// <summary>Genshin scales its UI with window height and keeps it centred; windows narrower than 16:9 scale by width.</summary>
     public (int X, int Y, int W, int H) In(int clientW, int clientH)
     {

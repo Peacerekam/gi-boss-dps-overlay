@@ -10,7 +10,7 @@ C#/WPF overlay that shows DPS in Genshin's Stygian Onslaught (the main focus) an
 
 ## Data flow
 
-`Program` starts `Live` (screenshots) or `Replay` (ffmpeg frames). Both feed `Pipeline`, which runs `BarReader` and `HudOcr` and passes the readings to `FightTracker`. `Live` publishes a `Snapshot` from its capture thread, and the UI thread polls it: `MainWindow` (the app window, with all settings) and `Overlay` (optional, in-game) each show it in a `DpsPanel`.
+`Program` starts `Live` (screenshots) or `Replay` (ffmpeg frames). Both feed `Pipeline`, which runs `BarReader` and `HudOcr` and passes the readings to `FightTracker`. `Live` publishes a `Snapshot` from its capture thread, and the UI thread polls it: `MainWindow` (the app window, with all settings) and `Overlay` (optional, in-game) each show it in a `DpsPanel`. With `Config.Look` set to `Game`, `Overlay` shows the pieces of `GameHud` instead, and `MainWindow` adds a `GamePreview` of them.
 
 A Stygian fight has a countdown and a name + level from the current season (`BossDb`). Anything else is an "other" fight (`Boss.Other`, `FightTracker.Other`): max HP from `MonsterTable`, picked or estimated by `HpEstimator` from damage numbers.
 
@@ -35,6 +35,9 @@ Needs the .NET 11 SDK, ffmpeg in PATH (replay only) and Windows' English OCR lan
 - Never base a rule on one frame. Recordings can contain generated frames (e.g. NVIDIA Smooth Motion) with a smeared or half-dissolved HUD, and OCR can misread the same digit several times in a row.
 - Third-party overlays (e.g. the RTSS stats box) may be on screen. They are not part of the game.
 - Our own overlay is in the screenshots too. If it covers the boss name, level, bar or timer, that part can't be read.
+
+- The pieces of `GameHud` have fixed places that must not overlap `Region.Needed`. After moving one, burn it into a recording with ffmpeg and check that the replay results stay the same.
+- `--csv` also logs `GameView`. It must not flicker during a fight, because the in-game look appears and disappears with it.
 
 ## Game behaviour that is easy to get wrong
 

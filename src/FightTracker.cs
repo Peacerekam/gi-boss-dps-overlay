@@ -147,6 +147,13 @@ sealed class FightTracker
     public bool WantsMenu => Other && State == FightState.Fighting && _lastUpdate - _lastBar is > 0 and < 1.5;
     public void MenuSeen() => _left++;
 
+    /// <summary>Seconds since the boss HP bar or the countdown was last seen.</summary>
+    public double HudGone => _lastUpdate - _lastHud;
+    /// <summary>The Continue / Retry / Abandon menu is open, so the HUD is dimmed.</summary>
+    public bool Paused => _menu;
+    /// <summary>The map or another full-screen menu was opened.</summary>
+    public bool InMenu => Other && _left > 0;
+
     double Deadline => (_lo + _hi) / 2;
 
     /// <summary>To be called during a fight, once the boss turns out not to be a Stygian one.</summary>

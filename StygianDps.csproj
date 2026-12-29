@@ -16,5 +16,6 @@
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="src/bosses.json" LogicalName="bosses.json" />
+    <Resource Include="src/fonts/genshin.ttf" />
   </ItemGroup>
 </Project>
