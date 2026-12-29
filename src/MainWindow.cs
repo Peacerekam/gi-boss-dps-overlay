@@ -11,6 +11,7 @@ using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Media;
 using System.Windows.Threading;
+using Microsoft.VisualBasic.FileIO;
 
 namespace StygianDps;
 
@@ -26,6 +27,9 @@ sealed class MainWindow : Window
     readonly Button _move = new() { MinWidth = 120 };
     readonly ListView _runs = new();
     readonly TextBlock _noRuns = new() { Text = "No runs yet. Each attempt is added here when it ends.", TextWrapping = TextWrapping.Wrap, Margin = new(0, 8, 0, 0) };
+    readonly Button _clear = new() { Content = "Clear runs", HorizontalAlignment = HorizontalAlignment.Right };
+    readonly StackPanel _confirm = new() { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Visibility = Visibility.Collapsed };
+    readonly TextBlock _confirmText = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new(0, 0, 8, 0) };
     readonly ComboBox _boss = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
     readonly TextBox _hp = new() { MinWidth = 130 };
     readonly TextBlock _hpInfo = Hint("");
@@ -90,14 +94,37 @@ sealed class MainWindow : Window
         _runs.View = grid;
         AutomationProperties.SetName(_runs, "Runs");
         var open = new Button { Content = "Open runs.csv", Margin = new(0, 0, 8, 0) };
-        open.Click += (_, _) => Shell(Live.RunsFile);
+        open.Click += (_, _) => Shell(Live.RunsFile); open.SetBinding(IsEnabledProperty, new Binding("IsEnabled") { Source = _clear });
         var folder = new Button { Content = "Open folder" };
         folder.Click += (_, _) => Shell(AppContext.BaseDirectory);
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new(0, 8, 0, 0) }; row.Children.Add(open); row.Children.Add(folder);
+        var yes = new Button { Content = "Clear", Margin = new(0, 0, 8, 0) };
+        yes.Click += (_, _) => { AskClear(false); ClearRuns(); };
+        var no = new Button { Content = "Cancel" };
+        no.Click += (_, _) => AskClear(false);
+        _clear.Click += (_, _) => AskClear(true);
+        foreach (var e in new UIElement[] { _confirmText, yes, no }) _confirm.Children.Add(e);
+        var files = new StackPanel { Orientation = Orientation.Horizontal }; files.Children.Add(open); files.Children.Add(folder);
+        var row = new DockPanel { Margin = new(0, 8, 0, 0) }; DockPanel.SetDock(_clear, Dock.Right); foreach (var e in new UIElement[] { files, _clear, _confirm }) row.Children.Add(e);
         var page = new DockPanel { Margin = new(0, 12, 0, 0) };
         DockPanel.SetDock(row, Dock.Bottom); DockPanel.SetDock(_noRuns, Dock.Top);
         page.Children.Add(row); page.Children.Add(_noRuns); page.Children.Add(_runs);
         return page;
+    }
+
+    void AskClear(bool ask)
+    {
+        _confirmText.Text = $"Clear all {_runs.Items.Count} runs?";
+        _confirm.Visibility = ask ? Visibility.Visible : Visibility.Collapsed;
+        _clear.Visibility = ask ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    /// <summary>Goes to the Recycle Bin, so it can be undone. The next attempt starts a new file.</summary>
+    static void ClearRuns()
+    {
+        try { FileSystem.DeleteFile(Live.RunsFile, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin); }
+        catch (FileNotFoundException) { }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or OperationCanceledException)
+        { MessageBox.Show("The runs could not be cleared. Is runs.csv open in another program?\n\n" + e.Message, "Stygian DPS"); }
     }
 
     UIElement SettingsPage()
@@ -177,6 +204,8 @@ sealed class MainWindow : Window
         catch (IOException) { }   // not there yet, or being written: the next change is picked up again
         rows.Reverse();
         _runs.ItemsSource = rows;
+        _clear.IsEnabled = rows.Count > 0;
+        AskClear(false);
         _noRuns.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         _runs.Visibility = rows.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         // Auto-sized columns only measure themselves once, so make them do it again.
