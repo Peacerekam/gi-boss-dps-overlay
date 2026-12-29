@@ -42,7 +42,7 @@ sealed class Live
         var results = new Native.ScreenGrabber(Region.Results);
         var clock = Stopwatch.StartNew();
         pipe.Tracker.Finished += () => LogRun(pipe);
-        Task<BossDb> load = BossDb.LoadAsync(BossDb.SeasonAt(DateTime.Now), _cache);
+        Task<BossDb> load = BossDb.LoadAsync(BossDb.SeasonAt(DateTime.Now), _cache, _cfg.HpOverrides);
         double nextLoad = 0, ms = 0;
         IntPtr win = IntPtr.Zero;
 
@@ -56,7 +56,7 @@ sealed class Live
                 {
                     error = "Boss HP download failed, showing % only";
                     if (nextLoad == 0) nextLoad = t + 30;
-                    else if (t > nextLoad) { nextLoad = 0; load = BossDb.LoadAsync(BossDb.SeasonAt(DateTime.Now), _cache); }
+                    else if (t > nextLoad) { nextLoad = 0; load = BossDb.LoadAsync(BossDb.SeasonAt(DateTime.Now), _cache, _cfg.HpOverrides); }
                 }
             }
 
@@ -73,7 +73,7 @@ sealed class Live
             }
 
             var k = pipe.Tracker; var b = pipe.Boss;
-            double hp = b == null ? 0 : _cfg.HpOverrides.TryGetValue($"{b.Name}@{b.Level}", out var v) ? v : b.MaxHp;
+            double hp = b?.MaxHp ?? 0;
             ms = clock.Elapsed.TotalSeconds * 1000 - t * 1000;
             Latest = new(true, fg, o.X, o.Y, Math.Min(rc.B / 1440.0, rc.R / 2560.0), k.State, b?.Name, b?.Level ?? 0, hp, k.Fraction, k.Elapsed, k.TimeLimit,
                 k.AverageRate, k.WindowRate, k.History.ToArray(), error, ms);

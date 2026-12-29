@@ -23,7 +23,16 @@ sealed class BossDb
 
     public static int SeasonAt(DateTime when) => FirstSeason + (int)((when - FirstStart).TotalDays / SeasonDays);
 
-    public static async Task<BossDb> LoadAsync(int season, string cacheDir)
+    /// <param name="overrides">Manual max HP by "Name@Level"; replaces the lunaris value but is never cached.</param>
+    public static async Task<BossDb> LoadAsync(int season, string cacheDir, IReadOnlyDictionary<string, double> overrides)
+    {
+        var db = await LoadAsync(season, cacheDir);
+        for (int i = 0; i < db.Bosses.Count; i++)
+            if (overrides.TryGetValue($"{db.Bosses[i].Name}@{db.Bosses[i].Level}", out var hp)) db.Bosses[i] = db.Bosses[i] with { MaxHp = hp };
+        return db;
+    }
+
+    static async Task<BossDb> LoadAsync(int season, string cacheDir)
     {
         var path = Path.Combine(cacheDir, $"season-{season}.json");
         var db = new BossDb(season);

@@ -31,8 +31,8 @@ Next to the exe: `config.json` (position, size, opacity, HP overrides), `runs.cs
 
 ## Test on a recording (needs ffmpeg in PATH)
 
-    bin/out/StygianDps.exe --replay "D:\Videos\102s wolf.mp4" | cat      # results per attempt
-    bin/out/StygianDps.exe --window "Some Player Title"                  # live overlay on any window
+    bin/out/StygianDps.exe --replay "C:\path\to\recording.mp4" | Out-Host   # results per attempt (Git Bash: | cat)
+    bin/out/StygianDps.exe --window "Some Player Title"                        # live overlay on any window
 
 `--csv out.csv` writes every reading, `--start 280` skips ahead, `--height 1080` simulates a lower resolution.
 

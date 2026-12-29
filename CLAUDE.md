@@ -6,15 +6,24 @@ C#/WPF overlay that shows DPS in Genshin's Stygian Onslaught by reading the scre
 
 - Screenshots only. Never inject DLLs, read packets, or open the game process or its memory.
 - The overlay stays click-through and never takes focus.
+- Fetch lunaris.moe at most once per season (cached in `bin/out/cache`), with the generic user agent and no user data.
+
+## Data flow
+
+`Program` starts `Live` (screenshots) or `Replay` (ffmpeg frames). Both feed `Pipeline`, which runs `BarReader` and `HudOcr` and passes the readings to `FightTracker`. `Live` publishes a `Snapshot` from its capture thread, and `Overlay` polls it on the UI thread.
 
 ## Build and test
 
-    dotnet build -c Release -o bin/out
-    bin/out/StygianDps.exe --replay "<recording.mp4>" | cat
+Needs the .NET 11 SDK, ffmpeg in PATH (replay only) and Windows' English OCR language.
 
+    dotnet build -c Release -o bin/out
+    bin/out/StygianDps.exe --replay "<recording.mp4>" | Out-Host   # PowerShell; in Git Bash use | cat
+
+- It is a windowed app, so without a pipe it prints nothing.
 - A running overlay locks `bin/out`. Ask the user to quit it, or build to a temp folder with `-o`; don't kill it.
 - `bin/out` also holds the user's `config.json` and `runs.csv`. Never delete it wholesale.
 - Replay runs the same pipeline as live, so there are no other tests: replay several recordings after any change to reading or tracking code, and compare clear times with the game's results screen.
+- To debug a misread, add `--csv out.csv` (every reading, per frame) and compare it with frames extracted by ffmpeg. GPU decoding (`-hwaccel cuda`) needs `-threads 1` before `-i`.
 - Replay does not cover screen capture or the overlay window. `--window "<title>"` runs the live path on any window, such as a video player.
 
 ## Reading the HUD

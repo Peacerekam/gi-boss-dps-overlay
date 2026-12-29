@@ -29,7 +29,7 @@ static class Replay
 
     public static async Task Run(string file, int height, double start, string? csv, string cacheDir)
     {
-        var db = await BossDb.LoadAsync(BossDb.SeasonAt(File.GetLastWriteTime(file)), cacheDir);
+        var db = await BossDb.LoadAsync(BossDb.SeasonAt(File.GetLastWriteTime(file)), cacheDir, Config.Load().HpOverrides);
         var pipe = new Pipeline { Db = db };
         var log = csv == null ? null : new StreamWriter(csv);
         log?.WriteLine("t,visible,raw,timer,state,elapsed,frac,winrate");
