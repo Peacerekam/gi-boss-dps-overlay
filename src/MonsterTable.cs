@@ -12,7 +12,7 @@ namespace StygianDps;
 /// </summary>
 static class MonsterTable
 {
-    /// <summary>Spiral Abyss Floor 12 multiplies HP by this. Measured on five bosses; the datamine does not say it in plain numbers.</summary>
+    /// <summary>Spiral Abyss Floor 12 multiplies HP by this. Measured on four bosses; the datamine does not say it in plain numbers.</summary>
     const double Abyss = 3.75;
 
     sealed record Data(double[][] curves, Dictionary<string, double[][]> bosses);
