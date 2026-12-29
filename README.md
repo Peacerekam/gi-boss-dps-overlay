@@ -12,7 +12,8 @@ Quit a running overlay before rebuilding, otherwise its files are locked.
 
 Start it before or during a fight. Run the game in **borderless / windowed** mode.
 
-It is a normal window that can be resized or minimized to the taskbar, and it keeps working while minimized:
+It is a normal window that can be resized, or minimized to the taskbar or the tray, and it keeps working while minimized.
+To get it back from the tray, double-click the icon or start the app again.
 
 - **Live**: DPS of the current fight, and the in-game overlay: show or hide it, or move it by dragging. The
   overlay fades away when the DPS has not changed for a minute and comes back with the next fight.

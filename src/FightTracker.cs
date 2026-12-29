@@ -49,14 +49,16 @@ sealed class FightTracker
     /// <summary>Fraction of max HP per second since the fight started.</summary>
     public double AverageRate => Elapsed > 0.5 ? DealtFraction / Elapsed : 0;
 
+    /// <summary>Fight time from which all damage is known: 0, unless the overlay was attached mid-fight.</summary>
+    public static double SeenFrom(IReadOnlyList<(double T, double Frac)> h) => h.Count == 0 || h[0].Frac > 0.999 ? 0 : h[0].T;
+
     /// <summary>Fraction of max HP per second over the last few seconds.</summary>
     public double WindowRate
     {
         get
         {
             if (_history.Count < 2) return 0;
-            // If the overlay was attached mid-fight, only count what it has actually seen.
-            double from = Math.Max(_history[0].T, Elapsed - WindowSeconds);
+            double from = Math.Max(SeenFrom(_history), Elapsed - WindowSeconds);
             double then = _history[0].Frac;
             for (int i = _history.Count - 1; i >= 0; i--) if (_history[i].T <= from) { then = _history[i].Frac; break; }
             return Math.Max(0, then - Fraction) / Math.Max(1, Elapsed - from);
@@ -169,10 +171,18 @@ sealed class FightTracker
         State = result;
         AwaitingResult = false;
         Elapsed = TimeLimit - LastTimer;   // the game's own definition of clear time
-        if (result == FightState.Cleared) { Fraction = 0; _history.Add((Elapsed, 0)); }
+        if (result == FightState.Cleared) Fraction = 0;
+        EndHistory();
         _hasClock = false; _prevTimer = -1;
         AwaitingTime = wait;
         if (!wait) Finished?.Invoke();
+    }
+
+    /// <summary>The final time is in whole seconds, so it can lie before the last readings. Time must not run backwards.</summary>
+    void EndHistory()
+    {
+        _history.RemoveAll(h => h.T >= Elapsed);
+        _history.Add((Elapsed, Fraction));
     }
 
     /// <summary>End of input: report a result that is still waiting for its official time or for the menu to be left.</summary>
@@ -189,7 +199,7 @@ sealed class FightTracker
     void Settle(int? officialTime)
     {
         AwaitingTime = false;
-        if (officialTime is int s) { Elapsed = s; _history[^1] = (s, 0); }
+        if (officialTime is int s) { Elapsed = s; _history.RemoveAt(_history.Count - 1); EndHistory(); }
         Finished?.Invoke();
     }
 }

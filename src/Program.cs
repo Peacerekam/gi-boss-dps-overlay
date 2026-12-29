@@ -20,7 +20,9 @@ static class Program
 
         string? window = Opt("--window");   // attach to any window, e.g. a video player showing a recording
         using var once = new System.Threading.Mutex(true, "StygianDpsOverlay" + window, out bool first);
-        if (!first) return 1;
+        // Starting it again brings back the window, e.g. when it was minimized to a tray icon that Windows keeps out of sight.
+        using var show = new System.Threading.EventWaitHandle(false, System.Threading.EventResetMode.AutoReset, "StygianDpsOverlayShow" + window);
+        if (!first) { Native.AllowSetForegroundWindow(-1); show.Set(); return 1; }
         var cfg = Config.Load();
         var app = new System.Windows.Application { ShutdownMode = System.Windows.ShutdownMode.OnMainWindowClose };
         var live = new Live(cfg, cache, window);
@@ -28,6 +30,7 @@ static class Program
         var main = new MainWindow(cfg, live, overlay) { ShowActivated = window == null };   // test windows must not take the focus
         app.MainWindow = main;
         main.Show();
+        System.Threading.ThreadPool.RegisterWaitForSingleObject(show, (_, _) => app.Dispatcher.BeginInvoke(main.BringBack), null, -1, false);
 
         var menu = new System.Windows.Forms.ContextMenuStrip();
         menu.Items.Add("Open", null, (_, _) => main.BringBack());

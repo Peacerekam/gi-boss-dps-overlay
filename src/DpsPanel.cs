@@ -98,15 +98,18 @@ sealed class DpsPanel : Border
         // Two-minute fights get a fixed axis; ten-minute ones usually end in seconds, so there the axis grows instead.
         double span = s.TimeLimit <= 120 ? s.TimeLimit : Math.Max(20, s.Elapsed);
         var pts = new PointCollection();
-        double max = 1e-6; int j = 0;
+        double max = 1e-6, seen = FightTracker.SeenFrom(h); int j = 0;
         var rate = new double[h.Length];
         for (int i = 0; i < h.Length; i++)
         {
-            while (j < i && h[j].T < h[i].T - 10) j++;
-            rate[i] = Math.Max(0, h[j].Frac - h[i].Frac) / 10;
+            // Same as "Last 10 s DPS": early in a fight, the average since its start.
+            double from = Math.Max(seen, h[i].T - 10);
+            while (j < i && h[j + 1].T <= from) j++;
+            rate[i] = Math.Max(0, h[j].Frac - h[i].Frac) / Math.Max(1, h[i].T - from);
             max = Math.Max(max, rate[i]);
         }
-        for (int i = 0; i < h.Length; i += 3) pts.Add(new(h[i].T / span * W, GraphH - 2 - rate[i] / max * (GraphH - 6)));
+        for (int i = 0; i < h.Length; i++)
+            if (i % 3 == 0 || i == h.Length - 1) pts.Add(new(h[i].T / span * W, GraphH - 2 - rate[i] / max * (GraphH - 6)));
         _line.Points = pts;
         _avgLine.X1 = 0; _avgLine.X2 = W; _avgLine.Y1 = _avgLine.Y2 = GraphH - 2 - Math.Min(1, s.AvgRate / max) * (GraphH - 6);
     }

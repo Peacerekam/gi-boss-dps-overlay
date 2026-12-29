@@ -9,6 +9,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Data;
+using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.VisualBasic.FileIO;
@@ -50,7 +51,12 @@ sealed class MainWindow : Window
         var tabs = new TabControl { Margin = new(12) };
         foreach (var (name, page) in new[] { ("Live", LivePage()), ("Runs", RunsPage()), ("Settings", SettingsPage()) })
             tabs.Items.Add(new TabItem { Header = name, Content = page });
-        Content = tabs;
+        // The theme's own selected tab is barely darker than the rest.
+        tabs.Resources.Add(typeof(TabItem), XamlReader.Parse(TabStyle));
+        var toTray = new Button { Content = "Minimize to tray", HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new(12) };
+        toTray.Click += (_, _) => Hide();
+        var root = new Grid(); root.Children.Add(tabs); root.Children.Add(toTray);
+        Content = root;
 
         overlay.Preview = () => IsActive;
         var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
@@ -64,14 +70,37 @@ sealed class MainWindow : Window
         };
     }
 
+    // The page inherits the tab's own text settings, so what is only for the tab goes on the inner border.
+    const string TabStyle = """
+        <Style xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TargetType="TabItem">
+          <Setter Property="Foreground" Value="White"/>
+          <Setter Property="Template"><Setter.Value>
+            <ControlTemplate TargetType="TabItem">
+              <Border x:Name="Back" CornerRadius="6" Padding="14,6" Margin="0,0,6,0" Background="#14FFFFFF" TextElement.Foreground="#C9CDD8">
+                <ContentPresenter ContentSource="Header"/>
+              </Border>
+              <ControlTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Back" Property="Background" Value="#33FFFFFF"/></Trigger>
+                <Trigger Property="IsSelected" Value="True">
+                  <Setter TargetName="Back" Property="Background" Value="#FFCE8C"/>
+                  <Setter TargetName="Back" Property="TextElement.Foreground" Value="#1B1E2A"/>
+                  <Setter TargetName="Back" Property="TextElement.FontWeight" Value="SemiBold"/>
+                </Trigger>
+              </ControlTemplate.Triggers>
+            </ControlTemplate>
+          </Setter.Value></Setter>
+        </Style>
+        """;
+
     static bool OnScreen(double x, double y) =>
         x > SystemParameters.VirtualScreenLeft - 50 && x < SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth - 100 &&
         y > SystemParameters.VirtualScreenTop - 10 && y < SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight - 50;
 
     public void BringBack()
     {
+        Show();
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
-        Activate();
+        if (ShowActivated) Activate();
     }
 
     UIElement LivePage()
@@ -170,7 +199,7 @@ sealed class MainWindow : Window
     void Refresh()
     {
         if (_clock.Elapsed.TotalSeconds > _saveAt) { _saveAt = double.NaN; _cfg.Save(); }
-        if (WindowState == WindowState.Minimized || _live.Latest is not { } s) return;
+        if (!IsVisible || WindowState == WindowState.Minimized || _live.Latest is not { } s) return;
 
         _panel.Update(s, s.Error ?? "");
         _show.IsChecked = _cfg.ShowOverlay;
