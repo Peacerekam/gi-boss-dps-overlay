@@ -25,7 +25,7 @@ You only need the exe, not the "Source code" files. To build it yourself or see 
 
 You can change the look of the overlay on the **Live** tab, and its size and opacity in **Settings**.
 
-- **Update:** the app tells you when there is a new version. Click **Update now**, and it downloads it and restarts. Your settings and runs are kept. (Version 0.2.0 can't do this yet: close it and replace the exe yourself.)
+- **Update:** the app tells you when there is a new version. Click **Update now**, and it downloads it and restarts. Your settings and runs are kept.
 - **Remove:** delete the folder.
 
 ## Requirements
