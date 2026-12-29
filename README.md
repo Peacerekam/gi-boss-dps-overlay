@@ -2,7 +2,7 @@
 
 See your team's DPS live while you fight bosses in Genshin Impact. Made mainly for **Stygian Onslaught**, but it also works on most other bosses with an HP bar at the top of the screen.
 
-**It only reads the screen.** It takes screenshots and reads the boss's name, HP bar and timer from them. It doesn't inject anything into the game, read its memory or look at network traffic.
+**It only reads the screen.** It takes screenshots and reads things like the boss's name, HP bar, timer and damage numbers from them. It doesn't inject anything into the game, read its memory or look at network traffic.
 
 ![The overlay during a Stygian Onslaught fight, in the game's own style](docs/in-game-graph.jpg)
 
@@ -45,6 +45,25 @@ You can change the look of the overlay on the **Live** tab, and its size and opa
 - **Update:** the app tells you when there is a new version. Click **Update now**, and it downloads it and restarts. Your settings and runs are kept.
 - **Remove:** delete the folder.
 
+## How DPS is measured
+
+**DPS comes from the boss's HP bar, not from adding up damage numbers.** The app sees what share of the bar is gone and multiplies it by the boss's max HP:
+
+> DPS = share of HP lost × max HP / fight time
+
+For example, if a boss with 5 000 000 HP loses 40 % in 20 seconds, that is 100 000 DPS. Damage numbers that overlap or are hard to read don't lower your DPS. Damage to shields isn't counted, because it doesn't move the HP bar.
+
+**Damage numbers only help to find the boss's max HP**, and only when it isn't certain:
+
+| Fight | Where max HP comes from | Uses damage numbers? |
+|---|---|---|
+| Stygian Onslaught | Data of the current season | Never |
+| Any boss whose max HP you entered yourself | Your value | Never |
+| Other bosses: open world, weekly, Spiral Abyss, local legends | The game's data, checked against your hits | Until your hits confirm it, then it is remembered |
+| Bosses the app doesn't know, such as new ones | Estimated from your hits | Always |
+
+Other bosses need this check because the same boss can have different HP in different places, and the Spiral Abyss multiplies it. The app compares your hits with how far the bar drops: if a hit for 280 000 takes away 5 % of the bar, the boss has about 5 600 000 HP. It takes at least three such hits, often more, to be sure. When the max HP is corrected, so is the DPS of the whole fight.
+
 ## Requirements
 
 - 64-bit Windows 10 (version 2004) or later
@@ -57,7 +76,7 @@ You can change the look of the overlay on the **Live** tab, and its size and opa
 - **First start:** it takes a little longer, because the app unpacks about 170 MB to your temporary files.
 - **Internet:** the app only goes online to download the boss HP of the current Stygian season from lunaris.moe, and to look for new versions here on GitHub (can be switched off in Settings). It doesn't send your runs or settings anywhere.
 - **Overlay position:** don't put the panel over the boss's name, level, HP bar or timer, because the app has to see them. It turns red if it is in the way.
-- **`~` before a number:** outside Stygian Onslaught, the max HP of a boss is sometimes an estimate. The `~` goes away once enough of your hits confirm it.
+- **`~` before a number:** outside Stygian Onslaught, the max HP of a boss is sometimes an estimate. The `~` goes away once enough of your hits confirm it. For bosses the app doesn't know, it stays.
 - **Menacing difficulty:** bosses have extra HP there that lunaris.moe doesn't include, so it is added by hand every season. Until there is an update for a new season, DPS is shown in % of boss HP, unless you enter the max HP in Settings.
 - **Co-op:** boss HP is higher there, so the DPS shown can be too low.
 
