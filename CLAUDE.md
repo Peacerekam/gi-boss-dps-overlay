@@ -51,7 +51,8 @@ Needs the .NET 11 SDK, ffmpeg in PATH (replay only) and Windows' English OCR lan
 - The Abyss countdown pauses between the two halves and is shared by several bosses.
 - A drop of the bar often includes hits that were not read, so damage / drop is on average too low as an estimate of max HP. `HpEstimator` allows for that. Check changes to it against Stygian fights, where max HP is known.
 - Damage numbers can cover the HP bar for a second or two. Bar readings that jump down and back are not healing.
-- The HUD of 2022 recordings has a wider bar in another colour and is not supported.
+- There are two kinds of HP bar: the normal one (Stygian, Abyss, weekly bosses, local legends) and a wider one with the level further left (seen on the open-world boss Tenebrous Papilla). `BarReader` tries both, and `Pipeline` keeps one per boss.
+- The HUD of 2022 recordings has yet another bar, longer and orange, and is not supported.
 
 ## Conventions
 

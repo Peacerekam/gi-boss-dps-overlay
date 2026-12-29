@@ -6,7 +6,7 @@ namespace StygianDps;
 readonly record struct Region(int X, int Y, int W, int H)
 {
     /// <summary>Boss name, HP bar and timer. Read many times per second.</summary>
-    public static readonly Region Hud = new(860, 16, 840, 232);
+    public static readonly Region Hud = new(780, 16, 920, 232);
     /// <summary>Results screen: title and the list of official clear times. Only read after a fight.</summary>
     public static readonly Region Results = new(700, 250, 1200, 820);
 
@@ -14,12 +14,14 @@ readonly record struct Region(int X, int Y, int W, int H)
     /// <summary>A shield icon pushes "Lv. 110" to the left, so this covers both positions.</summary>
     public static readonly Region Level = new(868, 96, 144, 36);
     public static readonly Region Bar = new(1000, 98, 550, 32);
+    /// <summary>Some bosses, e.g. in the open world, have a wider bar, with the level further left.</summary>
+    public static readonly Region WideLevel = new(784, 96, 172, 36), WideBar = new(952, 98, 656, 32);
     public static readonly Region Timer = new(1238, 188, 146, 54);
 
     /// <summary>What must stay uncovered, because our own overlay is part of the screenshots.</summary>
     public static readonly (string What, Region Area)[] Needed =
     {
-        ("boss name", Name), ("boss level", Level), ("HP bar", Bar), ("timer", Timer),
+        ("boss name", Name), ("boss level", WideLevel), ("boss level", Level), ("HP bar", WideBar), ("timer", Timer),
         ("results screen", new(870, 270, 820, 430)), ("results screen", new(820, 640, 1040, 370))   // title, list of times
     };
 
