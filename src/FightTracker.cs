@@ -55,6 +55,7 @@ sealed class FightTracker
     int _clockMismatch, _zeroFrames, _dimFrames, _prevTimer = -1;
     double _mismatchDeadline, _mismatchSince;
     bool _sawZero, _menu;
+    int _left;                  // frames with a full-screen menu since the bar went away
     double _settleUntil;
 
     public IReadOnlyList<(double T, double Frac)> History => _history;
@@ -121,7 +122,7 @@ sealed class FightTracker
         // A longer gap than a burst cutscene is a menu, which pauses the game.
         else if (!Timed && bar.Visible && t - _lastBar < 4) _raw += t - _lastBar;
         if (Other && OtherEnded(t, bar)) return;
-        if (bar.Visible) { _lastBar = t; _lastBarRaw = _raw; }
+        if (bar.Visible) { _lastBar = t; _lastBarRaw = _raw; _left = 0; }
         Elapsed = Math.Max(0, _raw - _offset);
 
         if (bar.Visible) UpdateHp(t, bar.Fraction);
@@ -138,6 +139,13 @@ sealed class FightTracker
         else if (_menu && gone > 4) Finish(FightState.Aborted);                         // Retry / Abandon was pressed
         else if (gone > 8) Finish(_sawZero ? FightState.Cleared : FightState.Aborted);  // never saw a result screen
     }
+
+    /// <summary>
+    /// The bar went away just as the map or another menu was opened, so the boss was not killed. Only right then:
+    /// opening the map a while after a kill says nothing.
+    /// </summary>
+    public bool WantsMenu => Other && State == FightState.Fighting && _lastUpdate - _lastBar is > 0 and < 1.5;
+    public void MenuSeen() => _left++;
 
     double Deadline => (_lo + _hi) / 2;
 
@@ -163,7 +171,7 @@ sealed class FightTracker
         }
         if (gone < (_sawZero ? 1 : 6)) return false;
         // In the Abyss the countdown goes on after a kill. Anywhere else the boss may also just have been left alone.
-        Finish(_sawZero || Fraction < 0.15 || Timed && t - _lastHud < 1 ? FightState.Cleared : FightState.Ended);
+        Finish(_sawZero || Fraction < 0.15 && _left < 2 || Timed && t - _lastHud < 1 ? FightState.Cleared : FightState.Ended);
         return true;
     }
 
@@ -205,7 +213,7 @@ sealed class FightTracker
         Timed = timed; Other = !timed;
         _raw = timed ? Math.Clamp(TimeLimit - (Deadline - t), 0, TimeLimit) : 0;
         _offset = Other ? _raw : 0; _fullAt = _lastBarRaw = _zeroRaw = _raw; _lastBar = t; _startFrac = 1; _healed = 0;
-        Fraction = 1; _sawZero = _menu = false; _zeroFrames = _dimFrames = 0; _riseSince = double.NaN;
+        Fraction = 1; _left = 0; _sawZero = _menu = false; _zeroFrames = _dimFrames = 0; _riseSince = double.NaN;
         _recent.Clear(); _history.Clear();
         Started?.Invoke();
     }
@@ -280,7 +288,7 @@ sealed class FightTracker
     {
         if (AwaitingTime) Settle(null);
         else if (_menu && State == FightState.Fighting) Finish(FightState.Aborted);
-        else if (Other && State == FightState.Fighting) Finish(Fraction < 0.15 ? FightState.Cleared : FightState.Ended);
+        else if (Other && State == FightState.Fighting) Finish(Fraction < 0.15 && _left < 2 ? FightState.Cleared : FightState.Ended);
     }
 
     /// <summary>

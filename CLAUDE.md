@@ -49,6 +49,7 @@ Needs the .NET 11 SDK, ffmpeg in PATH (replay only) and Windows' English OCR lan
 - The same boss name can have several HP values in the datamine. The Spiral Abyss multiplies it, by floor and game version (`MonsterTable.Multipliers`, from the wiki page Enemy/Level_Scaling). Floor 12 was 3,75 before 7.1 (measured on four bosses) and is 4,75 since (wiki only, not measured yet).
 - Local legends have affix 2101 in the datamine but no link to their name. The names are in `tools/update_bosses.py`, from the wiki.
 - The Abyss countdown pauses between the two halves and is shared by several bosses.
+- A drop of the bar often includes hits that were not read, so damage / drop is on average too low as an estimate of max HP. `HpEstimator` allows for that. Check changes to it against Stygian fights, where max HP is known.
 - Damage numbers can cover the HP bar for a second or two. Bar readings that jump down and back are not healing.
 - The HUD of 2022 recordings has a wider bar in another colour and is not supported.
 

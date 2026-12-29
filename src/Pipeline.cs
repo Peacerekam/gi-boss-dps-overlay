@@ -71,7 +71,8 @@ sealed class Pipeline
 
     /// <param name="results">Fetches the results-screen region; only called after a fight has ended.</param>
     /// <param name="field">Fetches the region with the damage numbers; only called while the max HP is not certain.</param>
-    public void Process(Frame f, double t, Func<Frame?> results, Func<Frame?> field)
+    /// <param name="corner">Fetches the region with a menu's close button; only called when the bar has just gone away.</param>
+    public void Process(Frame f, double t, Func<Frame?> results, Func<Frame?> field, Func<Frame?> corner)
     {
         Bar = BarReader.Read(f);
         Timer = null;
@@ -91,6 +92,7 @@ sealed class Pipeline
         Tracker.Update(t, Bar, Timer, dimmed, result.Title, result.Seconds, !fighting && UntimedBoss(f, t));
 
         if (Tracker.State != FightState.Fighting) return;
+        if (Tracker.WantsMenu && corner() is Frame c && BarReader.IsMenu(c)) Tracker.MenuSeen();
         if (Bar.Visible && _votes.Count < 5 && t >= _nextName && Boss is not { Other: true }) Identify(f, t);
         if (Boss is { Approx: true } b) Measure(b, t, field);
     }
@@ -167,7 +169,7 @@ sealed class Pipeline
         if (_lastBars.Count > 3) _lastBars.RemoveAt(0);
         if (_lastBars.Count < 3 || _lastBars.Max() - _lastBars.Min() > 0.0025) return;
         double now = _lastBars[1], drop = _stable - now;
-        if (Math.Abs(drop) < 0.003) return;
+        if (Math.Abs(drop) < HpEstimator.MinDrop) return;
         _stable = now;
         if (!(drop > 0) || _reading != null || field() is not Frame g) return;
 

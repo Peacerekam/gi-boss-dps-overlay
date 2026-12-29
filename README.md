@@ -63,7 +63,7 @@ Next to the exe: `config.json` (all settings), `runs.csv` (one row per attempt),
 - Boss names are matched in English only.
 - Don't place the overlay over the boss name, `Lv.`, HP bar or timer: it reads the same screen you see.
   It turns red and says what it is in the way of. Not needed with `HideFromRecordings`, which also hides it from itself.
-- Outside Stygian there is no results screen to read, so "cleared" is a guess from how the bar went away; otherwise it says "ended".
+- Outside Stygian there is no results screen to read, so "cleared" is a guess: the bar went away below 15 % HP and no menu (e.g. the map) was opened just then. Otherwise it says "ended".
 - Damage into shields does not move the HP bar, so it is not counted.
 - Time limits of 120 s and 600 s are recognised, from the timer itself. If the overlay is started with under 2 minutes left
   on a 600 s fight, it will assume 120 s.

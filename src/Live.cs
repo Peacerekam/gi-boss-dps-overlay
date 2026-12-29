@@ -55,6 +55,7 @@ sealed class Live
         var hud = new Native.ScreenGrabber(Region.Hud);
         var results = new Native.ScreenGrabber(Region.Results);
         var field = new Native.ScreenGrabber(Region.Field);
+        var corner = new Native.ScreenGrabber(Region.Close);
         var clock = Stopwatch.StartNew();
         pipe.Tracker.Finished += () => LogRun(pipe);
         Task<BossDb> load = BossDb.LoadAsync(BossDb.SeasonAt(DateTime.Now), _cache, _cfg.HpOverrides);
@@ -88,7 +89,8 @@ sealed class Live
             if (reading)
             {
                 var f = hud.Grab(o.X, o.Y, rc.R, rc.B);
-                if (f != null) pipe.Process(f, t, () => results.Grab(o.X, o.Y, rc.R, rc.B), () => Blank(field.Grab(o.X, o.Y, rc.R, rc.B), rc));
+                if (f != null) pipe.Process(f, t, () => results.Grab(o.X, o.Y, rc.R, rc.B), () => Blank(field.Grab(o.X, o.Y, rc.R, rc.B), rc),
+                    () => corner.Grab(o.X, o.Y, rc.R, rc.B));
             }
 
             var k = pipe.Tracker; var b = pipe.Boss;

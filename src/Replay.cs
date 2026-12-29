@@ -52,7 +52,7 @@ static class Replay
         {
             _t = t;
             double a = sw.Elapsed.TotalMilliseconds;
-            pipe.Process(Cut(image, Region.Hud), t, () => Cut(image, Region.Results), () => Cut(image, Region.Field));
+            pipe.Process(Cut(image, Region.Hud), t, () => Cut(image, Region.Results), () => Cut(image, Region.Field), () => Cut(image, Region.Close));
             proc += sw.Elapsed.TotalMilliseconds - a; n++;
             var k = pipe.Tracker;
             log?.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{t:0.00},{(pipe.Bar.Visible ? 1 : 0)},{pipe.Bar.Fraction:0.0000},{pipe.Timer},{k.State},{k.Elapsed:0.00},{k.Fraction:0.0000},{k.WindowRate:0.00000},{pipe.RawName.Replace(',', ' ')},{pipe.RawLevel},{pipe.Boss?.Key}"));

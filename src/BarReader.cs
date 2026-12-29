@@ -15,6 +15,20 @@ static class BarReader
 {
     const double Left = 150, Right = 690, CentreY = 98.5;
 
+    /// <summary>Whether the round close button of a full-screen menu is there: a cream disc with a dark X.</summary>
+    /// <param name="f">The <see cref="Region.Close"/> part of the screen.</param>
+    public static bool IsMenu(Frame f)
+    {
+        bool Cream(double x, double y) { var (r, g, b) = At(x, y); return r is > 215 and < 250 && g > 205 && b is > 185 and < 230 && r - b is > 8 and < 40; }
+        bool Dark(double x, double y) { var (r, g, b) = At(x, y); return r < 110 && g < 120 && b < 140; }
+        (int R, int G, int B) At(double x, double y)
+        {
+            int i = (Math.Clamp((int)((40 + y) * f.Scale), 0, f.Height - 1) * f.Width + Math.Clamp((int)((40 + x) * f.Scale), 0, f.Width - 1)) * 4;
+            return (f.Data[i + 2], f.Data[i + 1], f.Data[i]);
+        }
+        return Cream(-22, 0) && Cream(22, 0) && Cream(0, -22) && Cream(0, 22) && Dark(0, 0) && Dark(-10, -10) && Dark(10, -10) && Dark(-10, 10) && Dark(10, 10);
+    }
+
     static bool IsRed(int r, int g, int b) => r > 205 && g < 165 && Math.Abs(g - b) < 45 && r - g > 85;
     static bool IsTrail(int r, int g, int b) => r > 225 && g is > 170 and < 235 && b < 185 && r - b > 70 && g - b > 25;
 
