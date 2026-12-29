@@ -344,11 +344,12 @@ sealed class MainWindow : Window
             return;
         }
         double std = _listed.DefaultHp(b);
-        _hp.Text = Num.Int(b.MaxHp);
-        _hpInfo.Text = b.MaxHp == std ? "Using the lunaris.moe value." : $"Using your value. lunaris.moe says {Num.Int(std)}.";
+        _hp.Text = b.MaxHp > 0 ? Num.Int(b.MaxHp) : "";
+        _hpInfo.Text = b.MaxHp != std ? "Using your value." + (std > 0 ? $" The default is {Num.Int(std)}." : "") :
+            std > 0 ? "Using the default value." : "Not known for Menacing this season, so DPS is shown in % of boss HP. Enter the max HP here to see numbers.";
     }
 
-    /// <param name="text">The new max HP, or null to go back to the lunaris.moe value.</param>
+    /// <param name="text">The new max HP, or null to go back to the default.</param>
     void SaveHp(string? text)
     {
         if (Picked is not { } b) return;

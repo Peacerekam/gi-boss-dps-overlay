@@ -21,7 +21,7 @@ sealed record Boss(string Name, int Level, double MaxHp)
     [JsonIgnore] public bool Unconfirmed { get; init; }
 }
 
-/// <summary>Boss max HP per level for one Stygian season, from lunaris.moe. Fetched once per season, then cached.</summary>
+/// <summary>Boss max HP per level for one Stygian season, from lunaris.moe except for Menacing. Fetched once per season, then cached.</summary>
 sealed class BossDb
 {
     const int FirstSeason = 5269001, SeasonDays = 42;
@@ -32,9 +32,23 @@ sealed class BossDb
 
     readonly Dictionary<string, double> _defaults = new();
 
+    /// <summary>
+    /// Menacing (Lv. 100) multiplies HP, by a different factor for every boss. lunaris.moe leaves that out: it only has the HP
+    /// scaled up from Lv. 90, which is up to 4 times too low. These are from gamesandchill.com/en/end-game/conflagration, and
+    /// the one of the Guardian Blade was confirmed by damage numbers.
+    /// </summary>
+    static readonly Dictionary<(int Season, string Name), double> Menacing = new()
+    {
+        [(5269014, "Chimeric Shellspinner")] = 10_281_600,
+        [(5269014, "Guardian Blade of Drifting Snow")] = 5_958_678,
+        [(5269014, "Battle-Hardened Glacial Wolf")] = 5_320_342
+    };
+    const int MenacingLevel = 100;
+    const double PlainScaling = 1.49487;   // from Lv. 90 to 100
+
     public BossDb(int season) => Season = season;
 
-    /// <summary>Max HP according to lunaris.moe, whatever the override.</summary>
+    /// <summary>Max HP whatever the override. 0 if not known.</summary>
     public double DefaultHp(Boss b) => _defaults.GetValueOrDefault(b.Key, b.MaxHp);
 
     public static int SeasonAt(DateTime when) => FirstSeason + (int)((when - FirstStart).TotalDays / SeasonDays);
@@ -46,6 +60,9 @@ sealed class BossDb
         for (int i = 0; i < db.Bosses.Count; i++)
         {
             var b = db.Bosses[i];
+            // No DPS is better than a wrong one, so without a known value the max HP is 0 and everything is shown in %.
+            if (b.Level == MenacingLevel && db.Find(b.Name, 90) is Boss hard && Math.Abs(b.MaxHp / hard.MaxHp - PlainScaling) < 0.002)
+                db.Bosses[i] = b = b with { MaxHp = Menacing.GetValueOrDefault((season, b.Name)) };
             db._defaults[b.Key] = b.MaxHp;
             if (overrides.TryGetValue(b.Key, out var hp)) db.Bosses[i] = b with { MaxHp = hp };
         }

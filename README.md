@@ -42,6 +42,8 @@ over time, one file per attempt), `cache/` (boss HP).
 1. `BarReader`: length of the red fill = current HP. The yellow "recent damage" trail is ignored.
 2. `HudOcr`: Windows' built-in OCR reads the timer (10x/s), boss name and `Lv.`.
 3. `BossDb`: name + level -> max HP, from lunaris.moe. One download per 42-day season, then cached.
+   lunaris.moe is wrong for Menacing (Lv. 100), so those values are a list in `BossDb`. It needs new ones every season; without them
+   DPS on Menacing is shown in % of boss HP, unless you enter the max HP in Settings.
    All other bosses: `MonsterTable`, from the game's own data (`src/bosses.json`).
 4. `FightTracker`: DPS = HP lost / in-game time, so results match the clear time the game shows.
    How a fight ended comes from the game: "Battle Complete" / "Challenge Completed" / "Battle Failed" title, or the

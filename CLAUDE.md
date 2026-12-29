@@ -52,6 +52,7 @@ Needs the .NET 11 SDK, ffmpeg in PATH (replay only) and Windows' English OCR lan
 - The last timer digit can change at the moment of the kill, so the official time comes from the results screen.
 - Time limits differ by difficulty: 120 s seen on Dire, 600 s on Hard.
 
+- Menacing (Lv. 100) multiplies boss HP by a factor that differs per boss (1,16 to 3,98 in season 5269014). lunaris.moe only has the value without it. Hard, Fearless and Dire are right there (checked against damage numbers). `BossDb.Menacing` needs new values every season.
 - Stygian bosses also exist elsewhere under the same name with different HP, so a name alone never identifies them.
 - The same boss name can have several HP values in the datamine. The Spiral Abyss multiplies it, by floor and game version (`MonsterTable.Multipliers`, from the wiki page Enemy/Level_Scaling). Floor 12 was 3,75 before 7.1 (measured on four bosses) and is 4,75 since (wiki only, not measured yet).
 - Local legends have affix 2101 in the datamine but no link to their name. The names are in `tools/update_bosses.py`, from the wiki.
