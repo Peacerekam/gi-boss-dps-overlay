@@ -2,7 +2,8 @@ using System;
 
 namespace StygianDps;
 
-readonly record struct BarReading(bool Visible, double Fraction)
+/// <param name="Wide">The longer kind of bar, see <see cref="Region.WideBar"/>.</param>
+readonly record struct BarReading(bool Visible, double Fraction, bool Wide = false)
 {
     public static readonly BarReading Hidden = new(false, 0);
 }
@@ -13,7 +14,10 @@ readonly record struct BarReading(bool Visible, double Fraction)
 /// </summary>
 static class BarReader
 {
-    const double Left = 150, Right = 690, CentreY = 98.5;
+    const double Left = 230, Right = 770, WideLeft = 183, WideRight = 817, CentreY = 98.5;
+
+    /// <summary>Length in reference pixels.</summary>
+    public static double Length(bool wide) => wide ? WideRight - WideLeft : Right - Left;
 
     /// <summary>Whether the round close button of a full-screen menu is there: a cream disc with a dark X.</summary>
     /// <param name="f">The <see cref="Region.Close"/> part of the screen.</param>
@@ -32,7 +36,18 @@ static class BarReader
     static bool IsRed(int r, int g, int b) => r > 205 && g < 165 && Math.Abs(g - b) < 45 && r - g > 85;
     static bool IsTrail(int r, int g, int b) => r > 225 && g is > 170 and < 235 && b < 185 && r - b > 70 && g - b > 25;
 
-    public static BarReading Read(Frame f)
+    /// <param name="wide">Which kind of bar the current boss has; null if not known yet.</param>
+    public static BarReading Read(Frame f, bool? wide)
+    {
+        if (wide is bool known) return Read(f, known);
+        var normal = Read(f, false);
+        if (normal.Fraction > 0) return normal;
+        // The gold star next to a normal bar is where a wide one starts, and looks like the trail of an empty bar.
+        var other = Read(f, true);
+        return other.Fraction > 0 ? other : normal;
+    }
+
+    static BarReading Read(Frame f, bool wide)
     {
         double s = f.Scale;
         int y0 = Math.Min(f.Height - 2, (int)Math.Round(CentreY * s - 0.5));
@@ -43,7 +58,7 @@ static class BarReader
             return ((d[i + 2] + d[j + 2]) / 2, (d[i + 1] + d[j + 1]) / 2, (d[i] + d[j]) / 2);
         }
 
-        int left = (int)Math.Round(Left * s), right = (int)Math.Round(Right * s);
+        int left = (int)Math.Round((wide ? WideLeft : Left) * s), right = (int)Math.Round((wide ? WideRight : Right) * s);
 
         // Anything red right outside the bar means a red screen effect or a HUD transition, not a bar.
         var o = Px(left - (int)Math.Ceiling(10 * s));
@@ -57,11 +72,11 @@ static class BarReader
             // No red at the tip, but the damage trail starts right there: the boss just hit 0 HP.
             int n = Math.Max(2, (int)Math.Round(3 * s));
             for (int k = 0; k < n; k++) { var p = Px(start + 1 + k); if (!IsTrail(p.r, p.g, p.b)) return BarReading.Hidden; }
-            return new(true, 0);
+            return new(true, 0, wide);
         }
 
         double frac = (x - left) / (double)(right - left);
-        return new(true, frac > 0.996 ? 1 : frac);
+        return new(true, frac > 0.996 ? 1 : frac, wide);
     }
 
     /// <summary>

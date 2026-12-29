@@ -57,9 +57,9 @@ sealed class HudOcr
 
     public string ReadName(Frame f) => Ocr(f, Region.Name, redOnly: false, lo: 150, hi: 235).Trim();
 
-    public int? ReadLevel(Frame f)
+    public int? ReadLevel(Frame f, bool wide)
     {
-        string t = Ocr(f, Region.Level, redOnly: false, lo: 150, hi: 235);
+        string t = Ocr(f, wide ? Region.WideLevel : Region.Level, redOnly: false, lo: 150, hi: 235);
         int v = t.IndexOf("v", StringComparison.OrdinalIgnoreCase);
         var m = Regex.Match(Digits(v >= 0 ? t[(v + 1)..] : t).Replace(" ", ""), @"\d{2,3}");
         // The slim 1 of "100" is easily read as a letter, but no level starts with 0.

@@ -118,7 +118,7 @@ sealed class Live
 
     static bool HudVisible(IntPtr win, Native.POINT o, Native.RECT rc)
     {
-        foreach (var r in new[] { Region.Name, Region.Level, Region.Bar, Region.Timer })
+        foreach (var r in new[] { Region.Name, Region.Level, Region.WideBar, Region.Timer })
         {
             var (x, y, w, h) = r.In(rc.R, rc.B);
             const uint root = 2;

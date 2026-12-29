@@ -59,6 +59,9 @@ sealed class Pipeline
     readonly Dictionary<string, double> _measured = new();   // which of the possible values it was, by boss
     readonly string? _measuredFile;
     readonly List<double> _lastBars = new();
+    /// <summary>Which kind of bar the current boss has; null if not known yet.</summary>
+    bool? _wide;
+    double _barSeen = double.NegativeInfinity;
     double _stable = double.NaN;
     Task<(string Key, (double Hp, bool Exact)? Result)>? _reading;
     /// <summary>Wait for each hit to be read, for replays that run faster than real time.</summary>
@@ -83,9 +86,12 @@ sealed class Pipeline
     /// <param name="corner">Fetches the region with a menu's close button; only called when the bar has just gone away.</param>
     public void Process(Frame f, double t, Func<Frame?> results, Func<Frame?> field, Func<Frame?> corner)
     {
-        Bar = BarReader.Read(f);
-        Timer = null;
         bool fighting = Tracker.State == FightState.Fighting;
+        // One boss keeps one kind of bar. The next one may have the other.
+        if (!fighting || t - _barSeen > 1) _wide = null;
+        Bar = BarReader.Read(f, _wide);
+        if (Bar.Visible) { _barSeen = t; if (fighting) _wide = Bar.Wide; }
+        Timer = null;
         if ((fighting || Bar.Visible) && t >= _nextTimer)
         {
             Timer = _ocr.ReadTimer(f);
@@ -138,7 +144,7 @@ sealed class Pipeline
         if (double.IsNaN(_barSince)) _barSince = t;
         if (t - _barSince < 0.8 || t < _nextName) return false;
         _nextName = t + 0.4;
-        RawName = _ocr.ReadName(f); RawLevel = _ocr.ReadLevel(f);
+        RawName = _ocr.ReadName(f); RawLevel = _ocr.ReadLevel(f, Bar.Wide);
         if (RawLevel is not int level || RawName.Count(char.IsLetter) < 4) return false;
         // A current Stygian boss normally has a countdown, so something probably covers it.
         bool stygian = _db?.MatchName(RawName) is string n && _db.Find(n, level) != null;
@@ -150,7 +156,7 @@ sealed class Pipeline
         if (Tracker.Timed && _db == null) return;   // could be a Stygian boss
         _nextName = t + 0.4;
         RawName = _ocr.ReadName(f);
-        RawLevel = _ocr.ReadLevel(f);
+        RawLevel = _ocr.ReadLevel(f, Bar.Wide);
         string? stygian = Tracker.Timed ? _db!.MatchName(RawName) : null;
         _name = stygian ?? _name;
         if (RawLevel is not int level) return;
@@ -214,9 +220,10 @@ sealed class Pipeline
         if (!(drop > 0) || _reading != null || field() is not Frame g) return;
 
         string k = boss.Key; bool timed = Tracker.Timed;
+        double length = BarReader.Length(Bar.Wide) * Math.Min(1, g.Scale);
         if (!_estimators.TryGetValue(MeasuredKey(k, timed), out var est)) _estimators[MeasuredKey(k, timed)] = est = new();
         var possible = Possible(boss.Name, boss.Level, timed);
-        _reading = Task.Run(() => { est.Add(t, drop, g.Scale, _hits.Read(g)); return (k, est.Resolve(possible)); });
+        _reading = Task.Run(() => { est.Add(t, drop, length, _hits.Read(g)); return (k, est.Resolve(possible)); });
         if (_wait) _reading.Wait();
     }
 

@@ -23,8 +23,8 @@ sealed class HpEstimator
     static readonly double[] Scan = Enumerable.Range(0, 370).Select(i => 5e4 * Math.Pow(1.02, i)).ToArray();
     readonly double[] _scan = new double[Scan.Length];
 
-    /// <param name="scale">Of the screen. The bar is only 540 px long at 1440p, and shorter below that.</param>
-    public void Add(double t, double drop, double scale, List<int> numbers)
+    /// <param name="barLength">In screen pixels. It is only 540 at 1440p, and shorter below that.</param>
+    public void Add(double t, double drop, double barLength, List<int> numbers)
     {
         // Numbers stay on screen for about a second, so the same one again soon after probably belongs to the earlier hit.
         var fresh = numbers.Where(n => !_seen.TryGetValue(n, out double last) || t - last > 1.3 || t < last).ToList();
@@ -32,7 +32,7 @@ sealed class HpEstimator
         if (numbers.Count == 0 || drop < MinDrop || _hits.Count >= 400) return;
         var damage = numbers.Select(n => ((double)n, fresh.Contains(n) ? 1 : 0.5)).ToList();
         if (fresh.Count > 1) damage.Add((fresh.Sum(n => (double)n), 1));   // several hits at once
-        double pixel = 1 / (540 * Math.Min(1, scale));
+        double pixel = 1 / barLength;
         var hit = new Hit(drop / pixel, MinDrop / pixel, pixel, damage.ToArray());
         _hits.Add(hit);
         for (int i = 0; i < Scan.Length; i++) _scan[i] += Evidence(hit, Scan[i]);
