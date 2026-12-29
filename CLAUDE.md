@@ -36,4 +36,4 @@ C#/WPF overlay that shows DPS in Genshin's Stygian Onslaught by reading the scre
 ## Conventions
 
 - Numbers shown to the user or written to `runs.csv` use `Num`: space for thousands, comma for decimals.
-- Changes go on a branch, and are merged into `main` once checked on recordings and, where it matters, in the live game.
+- Commit simple changes (docs, small fixes) straight to `main`. Use a branch only for larger or risky work, and merge it once checked on recordings and, where it matters, in the live game.
