@@ -4,6 +4,8 @@ See your team's DPS live while you fight bosses in Genshin Impact. Made mainly f
 
 **It only reads the screen.** It takes screenshots and reads the boss's name, HP bar and timer from them. It doesn't inject anything into the game, read its memory or look at network traffic.
 
+![The overlay during a Stygian Onslaught fight, in the game's own style](docs/in-game-graph.jpg)
+
 ## Download
 
 **[Download the latest version](../../releases/latest)** and get `GiBossDps.exe` from the list of files.
@@ -16,6 +18,21 @@ You only need the exe, not the "Source code" files. To build it yourself or see 
 - In Stygian Onslaught: the DPS you need to clear in time
 - Three overlay looks: a panel you can move and resize, or one of two styles that blend in with the game's own HUD
 - A history of your runs, with a DPS chart and the damage of each rotation
+
+## Pictures
+
+The picture at the top shows the **In-game + Graph** look in Stygian Onslaught. DPS, boss HP, the clear time and the graph look like a part of the game.
+
+**Panel**, which you can put anywhere, here in a fight in the open world:
+
+![The panel next to the minimap during an open-world fight](docs/panel.jpg)
+
+**The app window**, with a preview of the overlay on the left and a past run with its rotations on the right:
+
+<p>
+  <img src="docs/live.png" width="49%" alt="The Live tab with a preview of the overlay">
+  <img src="docs/runs.png" width="49%" alt="The Runs tab with the DPS chart and rotations of a fight">
+</p>
 
 ## How to use
 
