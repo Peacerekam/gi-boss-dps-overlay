@@ -1,0 +1,32 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text.Json;
+
+namespace StygianDps;
+
+sealed class Config
+{
+    /// <summary>Exact window titles to attach to.</summary>
+    public string[] WindowTitles { get; set; } = { "Genshin Impact", "原神" };
+    /// <summary>Overlay position inside the game window, in 1440p-reference pixels.</summary>
+    public double X { get; set; } = 60;
+    public double Y { get; set; } = 480;
+    public double Size { get; set; } = 1.35;
+    public double Opacity { get; set; } = 0.88;
+    public int CaptureFps { get; set; } = 20;
+    /// <summary>Hide the overlay from OBS / screenshots (Windows display affinity).</summary>
+    public bool HideFromRecordings { get; set; } = false;
+    /// <summary>Manual max HP, e.g. { "Some Boss@110": 12345678 }, wins over lunaris data.</summary>
+    public Dictionary<string, double> HpOverrides { get; set; } = new();
+
+    static string FilePath => Path.Combine(AppContext.BaseDirectory, "config.json");
+    static readonly JsonSerializerOptions Opts = new() { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
+    public static Config Load()
+    {
+        if (File.Exists(FilePath)) return JsonSerializer.Deserialize<Config>(File.ReadAllText(FilePath), Opts) ?? new();
+        var c = new Config(); c.Save(); return c;
+    }
+    public void Save() => File.WriteAllText(FilePath, JsonSerializer.Serialize(this, Opts));
+}

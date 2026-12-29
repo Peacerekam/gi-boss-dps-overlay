@@ -1,0 +1,17 @@
+# Build output. Also holds config.json, runs.csv and the boss HP cache, which live next to the exe.
+bin/
+obj/
+
+# IDE
+.vs/
+.vscode/
+.idea/
+*.user
+
+# Local Claude Code settings
+.claude/settings.local.json
+
+# Recordings and replay dumps
+*.mp4
+*.mkv
+/*.csv

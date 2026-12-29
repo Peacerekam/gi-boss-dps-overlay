@@ -1,0 +1,36 @@
+using System;
+using System.IO;
+using System.Linq;
+
+namespace StygianDps;
+
+static class Program
+{
+    [STAThread]
+    static int Main(string[] args)
+    {
+        string? Opt(string n) { int i = Array.IndexOf(args, n); return i >= 0 && i + 1 < args.Length ? args[i + 1] : null; }
+        string cache = Path.Combine(AppContext.BaseDirectory, "cache");
+        if (Opt("--replay") is string file)
+        {
+            Console.OutputEncoding = System.Text.Encoding.UTF8;
+            Replay.Run(file, int.Parse(Opt("--height") ?? "1440"), double.Parse(Opt("--start") ?? "0", System.Globalization.CultureInfo.InvariantCulture), Opt("--csv"), cache).GetAwaiter().GetResult();
+            return 0;
+        }
+
+        string? window = Opt("--window");   // attach to any window, e.g. a video player showing a recording
+        using var once = new System.Threading.Mutex(true, "StygianDpsOverlay" + window, out bool first);
+        if (!first) return 1;
+        var cfg = Config.Load();
+        var app = new System.Windows.Application { ShutdownMode = System.Windows.ShutdownMode.OnExplicitShutdown };
+        var overlay = new Overlay(cfg, new Live(cfg, cache, window));
+        overlay.Show();
+
+        // A click-through window can't be closed by clicking it, so offer a tray icon as well as hotkeys.
+        var menu = new System.Windows.Forms.ContextMenuStrip();
+        menu.Items.Add("Move / lock overlay (Ctrl+Alt+M)", null, (_, _) => overlay.ToggleMove());
+        menu.Items.Add("Exit (Ctrl+Alt+Q)", null, (_, _) => app.Shutdown());
+        using var tray = new System.Windows.Forms.NotifyIcon { Icon = System.Drawing.SystemIcons.Information, Text = "Stygian DPS overlay", Visible = true, ContextMenuStrip = menu };
+        return app.Run();
+    }
+}
