@@ -17,6 +17,7 @@ sealed class Pipeline
     }
     public Boss? Boss { get; private set; }
     public string RawName = "";
+    public int? RawLevel;
     string? _name;   // known even when the level is unreadable, e.g. because something covers it
     public BarReading Bar;
     public int? Timer;
@@ -48,7 +49,7 @@ sealed class Pipeline
         {
             _nextName = t + 0.4;
             RawName = _ocr.ReadName(f);
-            int? level = _ocr.ReadLevel(f);
+            int? level = RawLevel = _ocr.ReadLevel(f);
             _name = Db.MatchName(RawName) ?? _name;
             if (_name is string n && level is int l && Db.Find(n, l) is Boss b)
             {

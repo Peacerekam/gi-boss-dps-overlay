@@ -32,7 +32,7 @@ static class Replay
         var db = await BossDb.LoadAsync(BossDb.SeasonAt(File.GetLastWriteTime(file)), cacheDir, Config.Load().HpOverrides);
         var pipe = new Pipeline { Db = db };
         var log = csv == null ? null : new StreamWriter(csv);
-        log?.WriteLine("t,visible,raw,timer,state,elapsed,frac,winrate");
+        log?.WriteLine("t,visible,raw,timer,state,elapsed,frac,winrate,name,level,boss");
         double t0 = 0;
         string name = Path.GetFileNameWithoutExtension(file);
         pipe.Tracker.Started += () => t0 = _t;
@@ -53,7 +53,7 @@ static class Replay
             pipe.Process(Cut(image, Region.Hud), t, () => Cut(image, Region.Results));
             proc += sw.Elapsed.TotalMilliseconds - a; n++;
             var k = pipe.Tracker;
-            log?.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{t:0.00},{(pipe.Bar.Visible ? 1 : 0)},{pipe.Bar.Fraction:0.0000},{pipe.Timer},{k.State},{k.Elapsed:0.00},{k.Fraction:0.0000},{k.WindowRate:0.00000}"));
+            log?.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{t:0.00},{(pipe.Bar.Visible ? 1 : 0)},{pipe.Bar.Fraction:0.0000},{pipe.Timer},{k.State},{k.Elapsed:0.00},{k.Fraction:0.0000},{k.WindowRate:0.00000},{pipe.RawName.Replace(',', ' ')},{pipe.RawLevel},{pipe.Boss?.Key}"));
         }
         pipe.Tracker.Flush();
         log?.Dispose();

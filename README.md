@@ -14,7 +14,8 @@ Start it before or during a fight. Run the game in **borderless / windowed** mod
 
 It is a normal window that can be resized or minimized to the taskbar, and it keeps working while minimized:
 
-- **Live**: DPS of the current fight, and the in-game overlay: show or hide it, or move it by dragging.
+- **Live**: DPS of the current fight, and the in-game overlay: show or hide it, or move it by dragging. The
+  overlay fades away when the DPS has not changed for a minute and comes back with the next fight.
 - **Runs**: past attempts from `runs.csv`. Clear runs moves that file to the Recycle Bin.
 - **Settings**: overlay size, opacity and hiding from recordings, boss max HP, screenshots per second, game window title.
 

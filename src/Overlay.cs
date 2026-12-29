@@ -1,9 +1,11 @@
 using System;
+using System.Diagnostics;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
 
 namespace StygianDps;
@@ -15,6 +17,11 @@ sealed class Overlay : Window
     readonly DpsPanel _panel;
     readonly Button _done = new() { Content = "Done", Margin = new(0, 6, 0, 0), Padding = new(12, 2, 12, 2), HorizontalAlignment = HorizontalAlignment.Left, Visibility = Visibility.Collapsed };
     IntPtr _hwnd;
+
+    static readonly TimeSpan FadeAfter = TimeSpan.FromMinutes(1);
+    readonly Stopwatch _unchanged = Stopwatch.StartNew();
+    (FightState, double, double) _last;
+    bool _faded;
 
     /// <summary>Unlocked, so it can be dragged with the mouse.</summary>
     public bool Moving { get; private set; }
@@ -83,6 +90,7 @@ sealed class Overlay : Window
         bool show = s is { GameFound: true } && _cfg.ShowOverlay && (s.Foreground || Moving || Preview());
         Visibility v = show ? Visibility.Visible : Visibility.Hidden;
         if (Visibility != v) Visibility = v;
+        Fade(s);
         if (!show || s == null) { InTheWayOf = ""; return; }
 
         double dpi = VisualTreeHelper.GetDpi(this).DpiScaleX, z = s.Scale * _cfg.Size / dpi;
@@ -100,6 +108,19 @@ sealed class Overlay : Window
             Moving ? "Drag me, then click Done." : InTheWayOf == "" ? null : "Move me from the app window.",
             s.Error
         }.Where(l => l != null)));
+    }
+
+    /// <summary>Fades the overlay out once the DPS has not changed for a while, and back in as soon as it does.</summary>
+    void Fade(Snapshot? s)
+    {
+        var now = s == null ? _last : (s.State, s.Elapsed, s.Fraction);
+        // Switching it on, moving it or changing its settings has to show it as well.
+        if (now != _last || s is not { GameFound: true } || !_cfg.ShowOverlay || Moving || Preview()) _unchanged.Restart();
+        _last = now;
+        bool fade = _unchanged.Elapsed > FadeAfter;
+        if (fade == _faded) return;
+        _faded = fade;
+        BeginAnimation(OpacityProperty, new DoubleAnimation(fade ? 0 : 1, TimeSpan.FromSeconds(fade ? 2 : 0.2)));
     }
 
     /// <summary>

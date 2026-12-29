@@ -44,7 +44,7 @@ sealed class DpsPanel : Border
         var stack = new StackPanel { Width = W };
         foreach (var e in new UIElement[] { head, big, _details, _footer }) stack.Children.Add(e);
         Child = stack; Padding = new(14, 10, 14, 10); CornerRadius = new(8); BorderThickness = new(1); BorderBrush = Brushes.Transparent;
-        Background = new SolidColorBrush(Color.FromArgb(0xC8, 0x14, 0x18, 0x26));
+        Background = B(0x141826);
         _details.Measure(new Size(W, double.PositiveInfinity)); _detailsHeight = _details.DesiredSize.Height;
     }
 
