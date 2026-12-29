@@ -43,11 +43,14 @@ sealed class MainWindow : Window
     readonly TextBlock _hpInfo = Hint("");
     DateTime _runsRead; double _saveAt = double.NaN;
     BossDb? _listed; int _listedOthers;
+    readonly UpdateBar _updates;
+    readonly TextBlock _updateInfo = Hint("");
     readonly Stopwatch _clock = Stopwatch.StartNew();
 
     public MainWindow(Config cfg, Live live, Overlay overlay)
     {
         _cfg = cfg; _live = live; _overlay = overlay;
+        _updates = new(Shell, Close);
         _details = new(cfg, SaveSoon, close: () => _runs.SelectedItem = null) { Visibility = Visibility.Collapsed };
         Title = "GI Boss DPS Overlay"; MinWidth = 500; MinHeight = 420; Width = cfg.WindowWidth; Height = cfg.WindowHeight;
 #pragma warning disable WPF0001   // the built-in Windows 11 look is still marked as experimental
@@ -64,12 +67,18 @@ sealed class MainWindow : Window
         var toTray = new Button { Content = "Minimize to tray", HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new(12) };
         toTray.Click += (_, _) => Hide();
         var root = new Grid(); root.Children.Add(tabs); root.Children.Add(toTray);
-        Content = root;
+        var all = new DockPanel(); DockPanel.SetDock(_updates, Dock.Top); all.Children.Add(_updates); all.Children.Add(root);
+        Content = all;
 
         overlay.Preview = () => IsActive;
         var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
         timer.Tick += (_, _) => Refresh(); timer.Start();
         Refresh();
+        _ = System.Threading.Tasks.Task.Run(Updater.CleanUp);
+#if !UPDATE_TEST
+        if (!live.OtherWindow)   // not for tests on recordings
+#endif
+            if (cfg.CheckForUpdates) Dispatcher.BeginInvoke(CheckForUpdates);   // not directly: before the app runs, the answer would arrive on another thread
         Closing += (_, _) =>
         {
             var r = RestoreBounds;   // the normal size, also when closed while minimized
@@ -77,6 +86,8 @@ sealed class MainWindow : Window
             cfg.Save();
         };
     }
+
+    async void CheckForUpdates() { _updateInfo.Text = "Checking…"; _updateInfo.Text = await _updates.Check(); }
 
     // The page inherits the tab's own text settings, so what is only for the tab goes on the inner border.
     const string TabStyle = """
@@ -265,6 +276,12 @@ sealed class MainWindow : Window
         p.Children.Add(Head("Keyboard shortcuts"));
         p.Children.Add(Check("Use keyboard shortcuts", _cfg.Hotkeys, v => _cfg.Hotkeys = v));
         p.Children.Add(Hint("Ctrl+Alt+M  move the overlay\nCtrl+Alt+H  show or hide the overlay\nCtrl+Alt+Q  close the app"));
+
+        p.Children.Add(Head("Updates"));
+        p.Children.Add(Check("Check for a new version when the app starts", _cfg.CheckForUpdates, v => _cfg.CheckForUpdates = v));
+        p.Children.Add(Hint($"This is version {Updater.Current}. New versions come from GitHub and are only installed when you click Update now."));
+        var check = Button("Check now", CheckForUpdates); check.HorizontalAlignment = HorizontalAlignment.Left;
+        p.Children.Add(check); p.Children.Add(_updateInfo);
         return new ScrollViewer { Content = p, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
     }
 

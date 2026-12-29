@@ -25,6 +25,8 @@ sealed class Config
     public int CaptureFps { get; set; } = 20;
     public bool ShowOverlay { get; set; } = true;
     public bool Hotkeys { get; set; } = true;
+    /// <summary>Look for a new version on GitHub when the app starts.</summary>
+    public bool CheckForUpdates { get; set; } = true;
     /// <summary>Seconds over which the chart of a past run averages the DPS.</summary>
     public double ChartSeconds { get; set; } = 10;
     /// <summary>App window. No position means centred.</summary>

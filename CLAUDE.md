@@ -26,6 +26,9 @@ Needs the .NET 11 SDK, ffmpeg in PATH (replay only) and Windows' English OCR lan
 - It is a windowed app, so without a pipe it prints nothing.
 - `bin/out` is the user's own copy: `GiBossDps.exe` and `data` (settings, runs, boss HP). Never delete `data`, and don't build there. Copy `bin/out/data/cache/season-*.json` to `bin/test/data/cache` so that tests don't download it again.
 - To install: `dotnet publish -p:PublishProfile=standalone`, then copy `bin/publish/GiBossDps.exe` to `bin/out`. A running overlay locks it: ask the user to quit it, don't kill it.
+- To release: raise `Version` in the csproj, publish, test, then `gh release create v<version> bin/publish/GiBossDps.exe -R Peacerekam/gi-boss-dps-overlay`. `Updater` needs that tag format and file name, and offers the release to every user at their next start. Only when the user asks.
+- That GitHub repository is public and holds only `release/README.md` (as `README.md`; commit there with the GitHub no-reply address). Never push this repository: the source is not published and its history has the commercial font.
+- To test `Updater`: publish two copies with `-p:DefineConstants=UPDATE_TEST` and different `-p:Version`, and set `GIBOSSDPS_TEST_FEED` to a local server with `latest.json` (like GitHub's API) and `v<version>/GiBossDps.exe`.
 - Get folders from `DataFolder`, not `AppContext.BaseDirectory`, which is a temporary folder in the standalone exe.
 - Replay runs the same pipeline as live, so there are no other tests: replay several recordings after any change to reading or tracking code, and compare clear times with the game's results screen.
 - To debug a misread, add `--csv out.csv` (every reading, per frame) and compare it with frames extracted by ffmpeg. GPU decoding (`-hwaccel cuda`) needs `-threads 1` before `-i`.
@@ -54,7 +57,7 @@ Needs the .NET 11 SDK, ffmpeg in PATH (replay only) and Windows' English OCR lan
 - The last timer digit can change at the moment of the kill, so the official time comes from the results screen.
 - Time limits differ by difficulty: 120 s seen on Dire, 600 s on Hard.
 
-- Menacing (Lv. 100) multiplies boss HP by a factor that differs per boss (1,16 to 3,98 in season 5269014). lunaris.moe only has the value without it. Hard, Fearless and Dire are right there (checked against damage numbers). `BossDb.Menacing` needs new values every season.
+- Menacing (Lv. 100) multiplies boss HP by a factor that differs per boss (1,16 to 3,98 in season 5269014). lunaris.moe only has the value without it: exactly the Lv. 90 HP x 1,49487, for all six bosses of seasons 5269013 and 5269014, on the website as well. Hard, Fearless and Dire are right there (checked against damage numbers). `BossDb.Menacing` needs new values every season.
 - Stygian bosses also exist elsewhere under the same name with different HP, so a name alone never identifies them.
 - The same boss name can have several HP values in the datamine. The Spiral Abyss multiplies it, by floor and game version (`MonsterTable.Multipliers`, from the wiki page Enemy/Level_Scaling). Floor 12 was 3,75 before 7.1 (measured on four bosses) and is 4,75 since (wiki only, not measured yet).
 - Local legends have affix 2101 in the datamine but no link to their name. The names are in `tools/update_bosses.py`, from the wiki.

@@ -28,6 +28,8 @@ sealed class Live
     volatile bool _reload;
     readonly string _cache;
     readonly string? _title;
+    /// <summary>Attached to a window other than the game, for tests.</summary>
+    public bool OtherWindow => _title != null;
 
     public Live(Config cfg, string cacheDir, string? titleOverride)
     {

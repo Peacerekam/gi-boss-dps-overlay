@@ -44,6 +44,8 @@ static class Program
         menu.Items.Add("Exit", null, (_, _) => main.Close());
         using var tray = new System.Windows.Forms.NotifyIcon { Icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!), Text = "GI Boss DPS Overlay", Visible = true, ContextMenuStrip = menu };
         tray.DoubleClick += (_, _) => main.BringBack();
-        return app.Run();
+        int code = app.Run();
+        if (Updater.RestartDue) { tray.Visible = false; once.Dispose(); Updater.Restart(); }   // the new version must not take this one for a running copy
+        return code;
     }
 }

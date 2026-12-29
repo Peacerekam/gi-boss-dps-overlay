@@ -25,7 +25,7 @@ The source code is not published. The "Source code" files that GitHub adds to ea
 
 You can change the look of the overlay on the **Live** tab, and its size and opacity in **Settings**.
 
-- **Update:** close the app and replace the exe. Your settings and runs stay in the `data` folder next to it.
+- **Update:** the app tells you when there is a new version. Click **Update now**, and it downloads it and restarts. Your settings and runs are kept. (Version 0.2.0 can't do this yet: close it and replace the exe yourself.)
 - **Remove:** delete the folder.
 
 ## Requirements
@@ -38,10 +38,10 @@ You can change the look of the overlay on the **Live** tab, and its size and opa
 
 - **Windows warning:** the exe is not signed, so Windows may say that it protected your PC. If you want to run it anyway, click "More info", then "Run anyway".
 - **First start:** it takes a little longer, because the app unpacks about 170 MB to your temporary files.
-- **Internet:** the app only goes online to download the boss HP of the current Stygian season from lunaris.moe. It doesn't send your runs or settings anywhere.
+- **Internet:** the app only goes online to download the boss HP of the current Stygian season from lunaris.moe, and to look for new versions here on GitHub (can be switched off in Settings). It doesn't send your runs or settings anywhere.
 - **Overlay position:** don't put the panel over the boss's name, level, HP bar or timer, because the app has to see them. It turns red if it is in the way.
 - **`~` before a number:** outside Stygian Onslaught, the max HP of a boss is sometimes an estimate. The `~` goes away once enough of your hits confirm it.
-- **Menacing difficulty:** boss HP there has to be added by hand every season. Until there is an update for a new season, DPS is shown in % of boss HP, unless you enter the max HP in Settings.
+- **Menacing difficulty:** bosses have extra HP there that lunaris.moe doesn't include, so it is added by hand every season. Until there is an update for a new season, DPS is shown in % of boss HP, unless you enter the max HP in Settings.
 - **Co-op:** boss HP is higher there, so the DPS shown can be too low.
 
 ## Disclaimer
