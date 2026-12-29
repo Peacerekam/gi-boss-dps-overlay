@@ -15,7 +15,6 @@ namespace GiBossDps;
 /// </summary>
 sealed class GameHud
 {
-    static readonly FontFamily Font = new(new Uri("pack://application:,,,/GiBossDps;component/"), "./src/fonts/#HYWenHei-85W");
     static readonly Brush White = B(0xFFFFFF), Soft = B(0xD9DCE6), Gold = B(0xFADE8C), Teal = B(0x3FA9C4), Red = B(0xFF8A7A), Green = B(0xB5F08A);
 
     /// <summary>One part of the look, drawn in reference pixels.</summary>
@@ -137,7 +136,7 @@ sealed class GameHud
 
     public static void UseFont(FrameworkElement e)
     {
-        TextElement.SetFontFamily(e, Font);
+        GameFont.Use(e);
         // The font's own hinting makes small text much bolder than it is in the game.
         TextOptions.SetTextHintingMode(e, TextHintingMode.Animated); TextOptions.SetTextRenderingMode(e, TextRenderingMode.Grayscale);
     }

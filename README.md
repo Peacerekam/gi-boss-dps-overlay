@@ -23,7 +23,8 @@ To get it back from the tray, double-click the icon or start the app again.
   - *Panel* (default): a box with everything, including a graph. Can be moved, resized and made see-through.
   - *In-game*: continues the game's own HUD in its font and colours. DPS and estimated clear time sit next to the countdown, boss
     HP next to the bar, and two more lines below the objectives. It dims and disappears together with the game's HUD, and adds the
-    average DPS to the results screen. Its place and size are fixed.
+    average DPS to the results screen. Its place and size are fixed. The font comes from the installed game; if that is not found,
+    a similar Windows font is used.
   - *In-game + Graph*: the same, with a graph of the DPS in the last 10 s below those lines. The dashed line is the average.
 - **Runs**: past attempts from `runs.csv`. Click one to see its DPS chart (average of the last 5, 10, 20 or any other number of seconds; point at it for the
   exact numbers) and the DPS and damage of each rotation.
@@ -36,7 +37,7 @@ front of the boss HP bar.
 Optional shortcuts (can be switched off in Settings): Ctrl+Alt+M move the overlay, Ctrl+Alt+H show / hide it, Ctrl+Alt+Q close the app.
 
 In the folder `data` next to the exe (or `%LOCALAPPDATA%\GiBossDps` if the app may not write there): `config.json` (all settings), `runs.csv` (one row per attempt), `runs/` (boss HP and active character
-over time, one file per attempt), `cache/` (boss HP).
+over time, one file per attempt), `cache/` (boss HP, and a copy of the game's font).
 
 ## How it works
 

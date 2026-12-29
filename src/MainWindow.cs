@@ -278,7 +278,7 @@ sealed class MainWindow : Window
         _show.IsChecked = _cfg.ShowOverlay;
         bool game = _cfg.InGameLook;
         _previewBox.Visibility = _fixedHint.Visibility = game ? Visibility.Visible : Visibility.Collapsed;
-        if (game) { _preview.Update(s, _cfg.Look == OverlayLook.GameGraph); _previewHint.Text = s.State == FightState.Idle ? "Overlay in game, with example numbers" : "Overlay in game"; }
+        if (game) { _preview.Update(s, _cfg.Look == OverlayLook.GameGraph); _previewHint.Text = s.State == FightState.Idle ? "Overlay in game, with example numbers" : "Overlay in game"; if (!GameFont.Found) _previewHint.Text += ". Genshin's own font was not found, so a similar one is used."; }
         foreach (var e in _forPanel) { e.IsEnabled = !game; if (e is Grid) e.Opacity = game ? 0.4 : 1; }   // the theme does not grey out sliders
         foreach (var b in _move) { b.Content = _overlay.Moving ? "Done moving" : "Move overlay"; b.IsEnabled = !game && (s.GameFound || _overlay.Moving); }
         (_status.Text, _status.Foreground) =

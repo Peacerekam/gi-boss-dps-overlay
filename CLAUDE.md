@@ -40,6 +40,7 @@ Needs the .NET 11 SDK, ffmpeg in PATH (replay only) and Windows' English OCR lan
 - Third-party overlays (e.g. the RTSS stats box) may be on screen. They are not part of the game.
 - Our own overlay is in the screenshots too. If it covers the boss name, level, bar or timer, that part can't be read.
 
+- The game's font (HYWenHei 85W) is commercial: never add it to the repository or the exe. `GameFont` copies it from the installed game to `data/cache/game-font.ttf`, else uses Candara. To test the fallback, replace that copy with a broken file of the same size.
 - The pieces of `GameHud` have fixed places that must not overlap `Region.Needed`. After moving one, burn it into a recording with ffmpeg and check that the replay results stay the same.
 - The left edge below the objectives and the gap between the menu icons and the party (top right) are free in Stygian, the Abyss, local legends and the open world. The custom training stage in some recordings fills the left side with its own DPS meter.
 - `--csv` also logs `GameView`. It must not flicker during a fight, because the in-game look appears and disappears with it.
