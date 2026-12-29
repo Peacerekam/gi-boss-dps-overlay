@@ -6,15 +6,17 @@ using System.Text.Json.Serialization;
 
 namespace GiBossDps;
 
-/// <summary>Panel: a box that can be placed anywhere. Game: looks like a part of the game's own HUD, so its place and size are fixed.</summary>
+/// <summary>Panel: a box that can be placed anywhere. Game: looks like a part of the game's own HUD, so its place and size are fixed.
+/// GameGraph: the same with the DPS graph.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<OverlayLook>))]
-enum OverlayLook { Panel, Game }
+enum OverlayLook { Panel, Game, GameGraph }
 
 sealed class Config
 {
     /// <summary>Exact window titles to attach to.</summary>
     public string[] WindowTitles { get; set; } = { "Genshin Impact", "原神" };
     public OverlayLook Look { get; set; } = OverlayLook.Panel;
+    [JsonIgnore] public bool InGameLook => Look != OverlayLook.Panel;
     /// <summary>Overlay position inside the game window, in 1440p-reference pixels.</summary>
     public double X { get; set; } = 60;
     public double Y { get; set; } = 480;

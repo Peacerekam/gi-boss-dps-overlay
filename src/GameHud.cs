@@ -35,12 +35,17 @@ sealed class GameHud
     // More lines below "Best Record: 102s".
     readonly TextBlock _recent = T(28.5, White), _need = T(28.5, White);
     readonly UIElement _needRow;
+    // Below those lines. The left edge is free there in every kind of fight, and the graph shows the "last 10s" over time.
+    readonly DpsGraph _graph = new(GraphW, GraphH, Gold, 3, Soft, 2)
+    {
+        Fill = new LinearGradientBrush(C(0x70FADE8C), C(0x08FADE8C), 90), Tip = Diamond(), AvgLabel = new TextBlock { Text = "avg", FontSize = 20, Height = 24, Foreground = Soft }
+    };
     // One more line on the results screen.
     readonly TextBlock _result = T(32, Gold);
-    readonly Piece _hpPiece, _dpsPiece, _clearPiece, _middlePiece, _list, _resultPiece;
+    readonly Piece _hpPiece, _dpsPiece, _clearPiece, _middlePiece, _list, _graphPiece, _resultPiece;
     public readonly Piece[] Pieces;
 
-    const int Row = 48, Plate = 300;
+    const int Row = 48, Plate = 300, GraphW = 440, GraphH = 96;
     long _nextText; (GameView, FightState) _shown;
 
     public GameHud()
@@ -53,13 +58,15 @@ sealed class GameHud
         var rows = new StackPanel { Children = { ListRow(_recent) } };
         rows.Children.Add(_needRow = ListRow(_need));
         _list = new(new(56, 430, 700, 2 * Row), true, Shadow(rows));
+        _graphPiece = new(new(56, 430 + 2 * Row, 576, 132), true, GraphPlate(_graph));
         _resultPiece = new(new(676, 1059, 1208, 60), false, ResultRow("Average DPS", _result));
-        Pieces = new[] { _hpPiece, _dpsPiece, _clearPiece, _middlePiece, _list, _resultPiece };
+        Pieces = new[] { _hpPiece, _dpsPiece, _clearPiece, _middlePiece, _list, _graphPiece, _resultPiece };
         foreach (var p in Pieces) { p.View.Width = p.Area.W; p.View.Height = p.Area.H; UseFont(p.View); }
     }
 
     /// <param name="view">What the game shows. Usually from the snapshot.</param>
-    public void Update(Snapshot s, GameView view)
+    /// <param name="graph">With the DPS graph.</param>
+    public void Update(Snapshot s, GameView view, bool graph)
     {
         bool fight = view is GameView.Fight or GameView.Paused, summary = view == GameView.Summary, timed = s.Timed || s.State == FightState.Idle;
         // For the first moment of an Abyss fight it is not known yet that the list has to go further down.
@@ -68,6 +75,7 @@ sealed class GameHud
         _dpsPiece.Shown = _clearPiece.Shown = fight && timed;
         _middlePiece.Shown = fight && !timed || summary;
         _list.Shown = fight && placed;
+        _graphPiece.Shown = graph && _list.Shown;
         _resultPiece.Shown = view == GameView.Results;
 
         // Numbers that change many times per second would not look like the game, and are hard to read.
@@ -79,6 +87,7 @@ sealed class GameHud
         // The Spiral Abyss has a longer list of its own, and its countdown sits a little higher.
         bool abyss = s.Other && s.Timed;
         _list.Area = _list.Area with { Y = abyss ? 758 : 430 };
+        _graphPiece.Area = _graphPiece.Area with { Y = _list.Area.Y + (abyss ? 1 : 2) * Row };
         _dpsPiece.Area = _dpsPiece.Area with { Y = abyss ? 175 : 184 };
         _clearPiece.Area = _clearPiece.Area with { Y = _dpsPiece.Area.Y };
         var r = Readout.Of(s);
@@ -95,6 +104,7 @@ sealed class GameHud
         _needRow.Visibility = abyss ? Visibility.Collapsed : Visibility.Visible;
         _need.Text = s.Other && !s.Timed ? "Estimated clear: " + clear : "DPS needed: " + r.Need;
         _result.Text = r.Dps;
+        _graph.Update(s);
     }
 
     static void Value(TextBlock t, string value, string unit)
@@ -138,6 +148,22 @@ sealed class GameHud
         text.Margin = new(54, 0, 0, 0); text.VerticalAlignment = VerticalAlignment.Center;
         return new Grid { Height = Row, Children = { mark, text } };
     }
+
+    /// <summary>The graph on a dark strip that fades out at both ends, in line with the text above it.</summary>
+    static FrameworkElement GraphPlate(DpsGraph graph)
+    {
+        graph.HorizontalAlignment = HorizontalAlignment.Left; graph.VerticalAlignment = VerticalAlignment.Top; graph.Margin = new(54, 18, 0, 0);
+        var strip = new Rectangle { Margin = new(0, 8, 0, 8), Fill = new LinearGradientBrush(new GradientStopCollection { new(C(0x00101A38), 0), new(C(0x70101A38), 0.14), new(C(0x60101A38), 0.7), new(C(0x00101A38), 1) }, 0) };
+        var floor = new Rectangle
+        {
+            Height = 2, Margin = new(54, 114, 0, 0), VerticalAlignment = VerticalAlignment.Top,
+            Fill = new LinearGradientBrush(new GradientStopCollection { new(C(0x88C8D4F0), 0), new(C(0x66C8D4F0), 0.75), new(C(0x00C8D4F0), 1) }, 0)
+        };
+        return new Grid { Children = { strip, floor, Shadow(graph) } };
+    }
+
+    /// <summary>Marks the newest point of the graph.</summary>
+    static FrameworkElement Diamond() => new Path { Data = Geometry.Parse("M 9,1 L 17,9 9,17 1,9 Z"), Fill = White, Stroke = Gold, StrokeThickness = 2.5, Width = 18, Height = 18 };
 
     static FrameworkElement ResultRow(string label, TextBlock value)
     {

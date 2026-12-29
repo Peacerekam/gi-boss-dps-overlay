@@ -129,7 +129,7 @@ sealed class MainWindow : Window
 
     UIElement LookPicker()
     {
-        _look.Items.Add("Panel"); _look.Items.Add("In-game");   // same order as OverlayLook
+        _look.Items.Add("Panel"); _look.Items.Add("In-game"); _look.Items.Add("In-game + Graph");   // same order as OverlayLook
         _look.SelectedIndex = (int)_cfg.Look;
         AutomationProperties.SetName(_look, "Overlay look");
         _look.SelectionChanged += (_, _) =>
@@ -137,7 +137,7 @@ sealed class MainWindow : Window
             if (_overlay.Moving) _overlay.ToggleMove();
             _cfg.Look = (OverlayLook)_look.SelectedIndex; SaveSoon(); Refresh();
         };
-        var hint = Hint("Panel can be placed anywhere. In-game blends in with the game's HUD, so its place and size are fixed."); hint.Margin = new(10, 0, 0, 0); hint.VerticalAlignment = VerticalAlignment.Center;
+        var hint = Hint("Panel can be placed anywhere. The in-game looks blend in with the game's HUD, so their place and size are fixed."); hint.Margin = new(10, 0, 0, 0); hint.VerticalAlignment = VerticalAlignment.Center;
         var label = new TextBlock { Text = "Overlay look", VerticalAlignment = VerticalAlignment.Center, Margin = new(0, 0, 10, 0) };
         var row = new DockPanel { Margin = new(0, 0, 0, 8) };
         foreach (var e in new UIElement[] { label, _look, hint }) row.Children.Add(e);
@@ -276,9 +276,9 @@ sealed class MainWindow : Window
 
         _panel.Update(s, s.Error ?? "");
         _show.IsChecked = _cfg.ShowOverlay;
-        bool game = _cfg.Look == OverlayLook.Game;
+        bool game = _cfg.InGameLook;
         _previewBox.Visibility = _fixedHint.Visibility = game ? Visibility.Visible : Visibility.Collapsed;
-        if (game) { _preview.Update(s); _previewHint.Text = s.State == FightState.Idle ? "Overlay in game, with example numbers" : "Overlay in game"; }
+        if (game) { _preview.Update(s, _cfg.Look == OverlayLook.GameGraph); _previewHint.Text = s.State == FightState.Idle ? "Overlay in game, with example numbers" : "Overlay in game"; }
         foreach (var e in _forPanel) { e.IsEnabled = !game; if (e is Grid) e.Opacity = game ? 0.4 : 1; }   // the theme does not grey out sliders
         foreach (var b in _move) { b.Content = _overlay.Moving ? "Done moving" : "Move overlay"; b.IsEnabled = !game && (s.GameFound || _overlay.Moving); }
         (_status.Text, _status.Foreground) =

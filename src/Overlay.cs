@@ -75,7 +75,7 @@ sealed class Overlay : Window
 
     public void ToggleMove()
     {
-        if (!Moving && _cfg.Look == OverlayLook.Game) return;   // has a fixed place
+        if (!Moving && _cfg.InGameLook) return;   // has a fixed place
         Moving = !Moving;
         ClickThrough(_hwnd, !Moving);
         if (Moving) { _cfg.ShowOverlay = true; return; }
@@ -101,8 +101,8 @@ sealed class Overlay : Window
     void Refresh()
     {
         var s = _live.Latest;
-        bool any = s is { GameFound: true } && _cfg.ShowOverlay && (s.Foreground || Moving || Preview()), show = any && _cfg.Look == OverlayLook.Panel;
-        var cover = RefreshHud(s, any && _cfg.Look == OverlayLook.Game);
+        bool any = s is { GameFound: true } && _cfg.ShowOverlay && (s.Foreground || Moving || Preview()), show = any && !_cfg.InGameLook;
+        var cover = RefreshHud(s, any && _cfg.InGameLook);
         Visibility v = show ? Visibility.Visible : Visibility.Hidden;
         if (Visibility != v) Visibility = v;
         Fade(s);
@@ -138,7 +138,7 @@ sealed class Overlay : Window
             if (s.View != GameView.None || s.State == FightState.Fighting) _quiet.Restart();
             bool example = (s.State == FightState.Idle || _quiet.Elapsed.TotalSeconds > 8) && Preview();
             var view = example && s.View == GameView.None ? GameView.Fight : s.View;
-            _hud.Update(s, view);
+            _hud.Update(s, view, _cfg.Look == OverlayLook.GameGraph);
             foreach (var p in _pieces) p.Refresh(s, p.Piece.Shown, view == GameView.Paused);
         }
         else foreach (var p in _pieces) p.Refresh(s, false, false);

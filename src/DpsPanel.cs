@@ -11,13 +11,12 @@ namespace GiBossDps;
 sealed class DpsPanel : Border
 {
     public static readonly Brush Fg = B(0xF4F1EA), Dim = B(0xA9AFBF), Gold = B(0xFFCE8C), Red = B(0xFF7A78), Green = B(0x86E0A8);
-    const double W = 300, GraphH = 44;
+    const double W = 300;
 
     readonly TextBlock _title = T(15, Fg, true), _status = T(13, Dim), _dps = T(38, Fg, true), _dpsUnit = T(13, Dim), _recent = T(15, Gold, true),
         _hp = T(15, Fg, true), _est = T(15, Fg, true), _need = T(15, Fg, true), _note = T(12, Red);
     readonly Rectangle _bar = new() { Height = 4, Fill = B(0xFD5858), HorizontalAlignment = HorizontalAlignment.Left };
-    readonly Polyline _line = new() { Stroke = Gold, StrokeThickness = 1.6, StrokeLineJoin = PenLineJoin.Round };
-    readonly Line _avgLine = new() { Stroke = Dim, StrokeThickness = 1, StrokeDashArray = new() { 3, 3 } };
+    readonly DpsGraph _graph = new(W, 44, Gold, 1.6, Dim, 1) { Margin = new(0, 4, 0, 6), ClipToBounds = true };
     readonly StackPanel _details = new(), _footer = new();
     readonly Grid _needRow;
     readonly bool _alwaysFull;
@@ -36,9 +35,7 @@ sealed class DpsPanel : Border
         big.Children.Add(_dps); big.Children.Add(_dpsUnit);
 
         var barBack = new Grid { Height = 4, Margin = new(0, 2, 0, 6), Background = B(0x4A2E38) }; barBack.Children.Add(_bar);
-        var graph = new Canvas { Height = GraphH, Width = W, Margin = new(0, 4, 0, 6), ClipToBounds = true };
-        graph.Children.Add(_avgLine); graph.Children.Add(_line);
-        foreach (var e in new UIElement[] { barBack, Row("Boss HP", _hp), graph, Row("Last 10 s DPS", _recent), Row("Est. clear", _est), _needRow = Row("DPS needed", _need) }) _details.Children.Add(e);
+        foreach (var e in new UIElement[] { barBack, Row("Boss HP", _hp), _graph, Row("Last 10 s DPS", _recent), Row("Est. clear", _est), _needRow = Row("DPS needed", _need) }) _details.Children.Add(e);
         _note.TextWrapping = TextWrapping.Wrap;
         _footer.Children.Add(_note);
         if (extra != null) _footer.Children.Add(extra);
@@ -58,6 +55,7 @@ sealed class DpsPanel : Border
         _note.Visibility = note == "" ? Visibility.Collapsed : Visibility.Visible;
 
         bool idle = s.State == FightState.Idle;
+        _graph.Update(s);
         _needRow.Visibility = s.Other && !idle ? Visibility.Hidden : Visibility.Visible;   // only Stygian has a time limit that matters
         _details.Visibility = idle && !_alwaysFull ? Visibility.Collapsed : Visibility.Visible;
         if (idle)
@@ -85,30 +83,6 @@ sealed class DpsPanel : Border
         _est.Text = r.Clear is not double est ? Readout.None : est > Readout.MaxClear ? $"> {Readout.MaxClear:0} s" : $"{est:0} s";
         _est.Foreground = r.Pace switch { Pace.TooSlow => Red, Pace.InTime => Green, _ => Fg };
         _need.Text = r.Need;
-        Graph(s);
-    }
-
-    /// <summary>10 s rolling DPS over the fight; the dashed line is the overall average.</summary>
-    void Graph(Snapshot s)
-    {
-        var h = s.History;
-        // Two-minute fights get a fixed axis; ten-minute ones usually end in seconds, so there the axis grows instead.
-        double span = s.TimeLimit <= 120 && !s.Other ? s.TimeLimit : Math.Max(20, s.Elapsed);
-        var pts = new PointCollection();
-        double max = 1e-6, seen = FightTracker.SeenFrom(h); int j = 0;
-        var rate = new double[h.Length];
-        for (int i = 0; i < h.Length; i++)
-        {
-            // Same as "Last 10 s DPS": early in a fight, the average since its start.
-            double from = Math.Max(seen, h[i].T - 10);
-            while (j < i && h[j + 1].T <= from) j++;
-            rate[i] = Math.Max(0, h[j].Frac - h[i].Frac) / Math.Max(1, h[i].T - from);
-            max = Math.Max(max, rate[i]);
-        }
-        for (int i = 0; i < h.Length; i++)
-            if (i % 3 == 0 || i == h.Length - 1) pts.Add(new(h[i].T / span * W, GraphH - 2 - rate[i] / max * (GraphH - 6)));
-        _line.Points = pts;
-        _avgLine.X1 = 0; _avgLine.X2 = W; _avgLine.Y1 = _avgLine.Y2 = GraphH - 2 - Math.Min(1, s.AvgRate / max) * (GraphH - 6);
     }
 
     static Grid Row(string label, TextBlock value)

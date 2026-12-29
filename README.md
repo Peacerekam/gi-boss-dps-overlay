@@ -18,11 +18,12 @@ To get it back from the tray, double-click the icon or start the app again.
 
 - **Live**: DPS of the current fight, and the in-game overlay: show or hide it, or move it by dragging. The
   overlay fades away when the DPS has not changed for a minute and comes back with the next fight.
-  Two looks to choose from, with a preview:
+  Three looks to choose from, with a preview:
   - *Panel* (default): a box with everything, including a graph. Can be moved, resized and made see-through.
   - *In-game*: continues the game's own HUD in its font and colours. DPS and estimated clear time sit next to the countdown, boss
     HP next to the bar, and two more lines below the objectives. It dims and disappears together with the game's HUD, and adds the
     average DPS to the results screen. Its place and size are fixed.
+  - *In-game + Graph*: the same, with a graph of the DPS in the last 10 s below those lines. The dashed line is the average.
 - **Runs**: past attempts from `runs.csv`. Click one to see its DPS chart (average of the last 5, 10, 20 or any other number of seconds; point at it for the
   exact numbers) and the DPS and damage of each rotation.
   Text in the tables can be selected and copied; a double click selects a whole cell. Clear runs moves all of it to the Recycle Bin.
@@ -47,7 +48,7 @@ over time, one file per attempt), `cache/` (boss HP).
    dimmed Continue / Retry / Abandon menu. That menu pauses the clock.
 
 5. `GameView` (from `Pipeline`): whether the game shows a fight, the pause menu or the results screen, for the in-game look.
-   `Overlay` shows either `DpsPanel` or the pieces of `GameHud`, each in a small window of its own. `Readout` has the numbers for both.
+   `Overlay` shows either `DpsPanel` or the pieces of `GameHud`, each in a small window of its own. `DpsGraph` is the graph in both. `Readout` has the numbers for both.
 6. `Rotations`: a rotation starts when the main damage dealer (whoever is on the field longest) leaves for a while so the supports can
    set up again, and the DPS drops. `PartyReader` sees who is on the field from the key numbers next to the party. Among all
    possible starts, the most evenly spaced ones win, with a mild preference for about 20 s.
