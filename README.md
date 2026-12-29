@@ -47,7 +47,8 @@ Next to the exe: `config.json` (all settings), `runs.csv` (one row per attempt),
   with `~`. Once found, it is remembered in `cache/measured.json`.
 - Local legends: the game data has their HP but not which name it belongs to. That list is in `tools/update_bosses.py`, from the
   Genshin Fandom wiki, so new legends have to be added there. Lower world levels only lower the boss level, which is read from the screen.
-- Co-op raises boss HP, which is not taken into account.
+- Outside fights with a countdown, a boss with only one possible HP value (e.g. local legends) has no `~` from the start.
+- Co-op raises boss HP. The app only finds out from hits, and in a short fight it may not, so DPS can read too low there.
 - After a game update with new bosses: `python tools/update_bosses.py <GenshinData folder>`, then rebuild.
 
 ## Test on a recording (needs ffmpeg in PATH)

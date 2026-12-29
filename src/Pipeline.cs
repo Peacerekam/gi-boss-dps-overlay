@@ -94,7 +94,7 @@ sealed class Pipeline
         if (Tracker.State != FightState.Fighting) return;
         if (Tracker.WantsMenu && corner() is Frame c && BarReader.IsMenu(c)) Tracker.MenuSeen();
         if (Bar.Visible && _votes.Count < 5 && t >= _nextName && Boss is not { Other: true }) Identify(f, t);
-        if (Boss is { Approx: true } b) Measure(b, t, field);
+        if (Boss is { Unconfirmed: true } b) Measure(b, t, field);
     }
 
     /// <summary>True once a boss has been there for a while without any countdown.</summary>
@@ -144,12 +144,17 @@ sealed class Pipeline
     {
         var b = new Boss(name, level, 0) { Other = true };
         if (timed) _timedKeys.Add(b.Key); else _timedKeys.Remove(b.Key);
-        var possible = MonsterTable.Candidates(name, level, timed, Recorded ?? DateTime.Now);
+        var possible = Possible(name, level, timed);
         if (Overrides().TryGetValue(b.Key, out double hp)) b = b with { MaxHp = hp };
         else if (_measured.TryGetValue(MeasuredKey(b.Key, timed), out hp) && possible.Contains(hp)) b = b with { MaxHp = hp };
-        else b = b with { MaxHp = possible.FirstOrDefault(), Approx = true };
+        else b = b with { MaxHp = possible.FirstOrDefault(), Approx = !Certain(possible, timed), Unconfirmed = true };
         return Others[b.Key] = b;
     }
+
+    double[] Possible(string name, int level, bool timed) => MonsterTable.Candidates(name, level, timed, Recorded ?? DateTime.Now);
+
+    /// <summary>Only one max HP is possible. Where there is a countdown, it can be multiplied, so there it never is.</summary>
+    static bool Certain(double[] possible, bool timed) => !timed && possible.Distinct().Count() == 1;
 
     /// <summary>Whenever the bar has dropped and rests again, compares the drop with the damage numbers on screen.</summary>
     void Measure(Boss boss, double t, Func<Frame?> field)
@@ -159,7 +164,10 @@ sealed class Pipeline
             _reading = null;
             if (done.IsCompletedSuccessfully && done.Result is (string key, (double hp, bool exact)) && key == boss.Key)
             {
-                Boss = Others[key] = boss with { MaxHp = Math.Round(hp), Approx = !exact };
+                // Hits can still show that the only value in the game data is wrong here, e.g. in co-op.
+                var known = Possible(boss.Name, boss.Level, Tracker.Timed);
+                bool certain = exact || known.Contains(hp) && Certain(known, Tracker.Timed);
+                Boss = Others[key] = boss with { MaxHp = Math.Round(hp), Approx = !certain, Unconfirmed = !exact };
                 if (exact) Remember(MeasuredKey(key, Tracker.Timed), hp);
                 if (exact) return;
             }
@@ -175,7 +183,7 @@ sealed class Pipeline
 
         string k = boss.Key; bool timed = Tracker.Timed;
         if (!_estimators.TryGetValue(MeasuredKey(k, timed), out var est)) _estimators[MeasuredKey(k, timed)] = est = new();
-        var possible = MonsterTable.Candidates(boss.Name, boss.Level, timed, Recorded ?? DateTime.Now);
+        var possible = Possible(boss.Name, boss.Level, timed);
         _reading = Task.Run(() => { est.Add(t, drop, g.Scale, _hits.Read(g)); return (k, est.Resolve(possible)); });
         if (_wait) _reading.Wait();
     }

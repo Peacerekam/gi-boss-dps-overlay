@@ -70,6 +70,8 @@ sealed class HpEstimator
             double next = candidates.Where(hp => Math.Abs(Math.Log(hp / best.Hp)) > 0.03).Select(Evidence).DefaultIfEmpty(0).Max();
             if (best.E >= 8 && best.E >= next + 4 && best.E >= Elsewhere(best.Hp)) return (best.Hp, true);
             if (best.E >= 5 && best.E >= _scan[peak] - 4) return (best.Hp, false);
+            // Something else only if hits clearly speak for it.
+            if (_scan[peak] < best.E + 8 || Math.Abs(Math.Log(best.Hp / Scan[peak])) < 0.15) return null;
         }
         return _scan[peak] >= 6 && _scan[peak] >= Elsewhere(Scan[peak]) + 3 ? (Scan[peak], false) : null;
     }

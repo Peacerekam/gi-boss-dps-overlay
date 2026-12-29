@@ -17,6 +17,8 @@ sealed record Boss(string Name, int Level, double MaxHp)
     [JsonIgnore] public bool Other { get; init; }
     /// <summary>MaxHp (0 if unknown) is only the likeliest value so far.</summary>
     [JsonIgnore] public bool Approx { get; init; }
+    /// <summary>Hits have not confirmed the max HP yet. It can still be certain, if the game data has only one value.</summary>
+    [JsonIgnore] public bool Unconfirmed { get; init; }
 }
 
 /// <summary>Boss max HP per level for one Stygian season, from lunaris.moe. Fetched once per season, then cached.</summary>

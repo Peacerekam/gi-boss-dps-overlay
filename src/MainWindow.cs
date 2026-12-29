@@ -285,7 +285,8 @@ sealed class MainWindow : Window
             b = _live.Others.FirstOrDefault(o => o.Key == b.Key) ?? b;   // may have been measured since
             _hp.Text = b.MaxHp > 0 ? Num.Int(b.MaxHp) : "";
             _hpInfo.Text = _cfg.HpOverrides.ContainsKey(b.Key) ? "Using your value." : b.MaxHp == 0 ? "Not known yet." :
-                b.Approx ? "Not certain yet. It is checked against your damage numbers during a fight." : "From the game data, confirmed by your damage numbers.";
+                b.Approx ? "Not certain yet. It is checked against your damage numbers during a fight." :
+                b.Unconfirmed ? "From the game data." : "From the game data, confirmed by your damage numbers.";
             return;
         }
         double std = _listed.DefaultHp(b);
