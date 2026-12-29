@@ -1,6 +1,6 @@
 # Genshin Impact Boss DPS Overlay
 
-C#/WPF overlay that shows DPS in Genshin's Stygian Onslaught (the main focus) and against any other boss with an HP bar at the top, by reading the screen. See README.md for usage, how each class fits in, and known limits.
+C#/WPF overlay that shows DPS in Genshin's Stygian Onslaught (the main focus) and against any other boss with an HP bar at the top, by reading the screen. See README.md (for players) for usage, and DEVELOPMENT.md for how each class fits in and known limits.
 
 ## Hard limits
 
@@ -27,7 +27,7 @@ Needs the .NET 11 SDK, ffmpeg in PATH (replay only) and Windows' English OCR lan
 - `bin/out` is the user's own copy: `GiBossDps.exe` and `data` (settings, runs, boss HP). Never delete `data`, and don't build there. Copy `bin/out/data/cache/season-*.json` to `bin/test/data/cache` so that tests don't download it again.
 - To install: `dotnet publish -p:PublishProfile=standalone`, then copy `bin/publish/GiBossDps.exe` to `bin/out`. A running overlay locks it: ask the user to quit it, don't kill it.
 - To release: raise `Version` in the csproj, publish, test, then `gh release create v<version> bin/publish/GiBossDps.exe -R Peacerekam/gi-boss-dps-overlay`. `Updater` needs that tag format and file name, and offers the release to every user at their next start. Only when the user asks.
-- That GitHub repository is public and holds only `release/README.md` (as `README.md`; commit there with the GitHub no-reply address). Never push this repository: the source is not published and its history has the commercial font.
+- This repository is public, as is everything in it, including this file: no personal data, no recordings, no files from the game. Commit with the GitHub no-reply address. Push `main` when the user asks.
 - To test `Updater`: publish two copies with `-p:DefineConstants=UPDATE_TEST` and different `-p:Version`, and set `GIBOSSDPS_TEST_FEED` to a local server with `latest.json` (like GitHub's API) and `v<version>/GiBossDps.exe`.
 - Get folders from `DataFolder`, not `AppContext.BaseDirectory`, which is a temporary folder in the standalone exe.
 - Replay runs the same pipeline as live, so there are no other tests: replay several recordings after any change to reading or tracking code, and compare clear times with the game's results screen.
