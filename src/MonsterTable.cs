@@ -15,7 +15,7 @@ static class MonsterTable
     /// <summary>
     /// Fights with a countdown multiply HP: Spiral Abyss Floor 12, 11, 8-10 and 3-7, Imaginarium Theater and domains
     /// (genshin-impact.fandom.com/wiki/Enemy/Level_Scaling). The likeliest comes first; hits decide.
-    /// 3,75 was measured before version 7.1. The values since then are only from the wiki, so 3,75 is still a candidate.
+    /// 3,75 was measured before version 7.1 (2,5 in recordings from the first half of 2024). The values since then are only from the wiki, so 3,75 is still a candidate.
     /// </summary>
     static double[] Multipliers(int level, DateTime when) => (level >= 95, when >= new DateTime(2026, 9, 23)) switch   // version 7.1
     {
@@ -23,6 +23,17 @@ static class MonsterTable
         (true, false) => new[] { 3.75, 2.5, 2, 1.5, 1 },
         (false, true) => new[] { 3, 4.75, 3.75, 2.5, 2, 1.5, 1 },
         (false, false) => new[] { 2.5, 3.75, 2, 1.5, 1 }
+    };
+
+    /// <summary>
+    /// Base HP of the version in the Spiral Abyss, where single hits in a recording showed that it is not the first one in the list.
+    /// Only for the order of the candidates, so that the right one is shown before (or without) enough hits.
+    /// </summary>
+    static readonly Dictionary<string, double> InAbyss = new()
+    {
+        ["Chimeric Winged Lion"] = 296.131,
+        ["Battle-Scarred Rock Crab"] = 287.981,
+        ["Secret Source Automaton: Overseer Device"] = 293.414
     };
 
     sealed record Data(double[][] curves, Dictionary<string, double[][]> bosses);
@@ -42,7 +53,8 @@ static class MonsterTable
     public static double[] Candidates(string name, int level, bool timed, DateTime when)
     {
         if (!D.bosses.TryGetValue(name, out var versions) || level < 1 || level > 200) return Array.Empty<double>();
-        var hp = versions.Select(v => v[0] * D.curves[(int)v[1]][level]).ToList();
+        double first = timed ? InAbyss.GetValueOrDefault(name) : 0;
+        var hp = versions.OrderByDescending(v => v[0] == first).Select(v => v[0] * D.curves[(int)v[1]][level]).ToList();
         return (timed ? Multipliers(level, when) : new[] { 1.0 }).SelectMany(m => hp.Select(h => Math.Round(h * m))).ToArray();
     }
 }

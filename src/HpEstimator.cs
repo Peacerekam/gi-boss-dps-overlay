@@ -59,7 +59,7 @@ sealed class HpEstimator
     double Evidence(double hp) => _hits.Sum(h => Evidence(h, hp));
 
     /// <summary>Null until enough hits agree.</summary>
-    /// <param name="candidates">Values from the game data. Hits only decide between them, so the result is exact.</param>
+    /// <param name="candidates">Values from the game data, the likeliest first. Hits only decide between them, so the result is exact.</param>
     public (double Hp, bool Exact)? Resolve(double[] candidates)
     {
         if (_hits.Count < 3) return null;
@@ -69,7 +69,9 @@ sealed class HpEstimator
             var best = candidates.Select(hp => (Hp: hp, E: Evidence(hp))).MaxBy(x => x.E);
             double next = candidates.Where(hp => Math.Abs(Math.Log(hp / best.Hp)) > 0.03).Select(Evidence).DefaultIfEmpty(0).Max();
             if (best.E >= 8 && best.E >= next + 4 && best.E >= Elsewhere(best.Hp)) return (best.Hp, true);
-            if (best.E >= 5 && best.E >= _scan[peak] - 4) return (best.Hp, false);
+            if (_hits.Count < 4) return null;   // three can agree on a wrong value by chance
+            // When it is about a tie, the likeliest value from the game data wins.
+            if (best.E >= 5 && best.E >= _scan[peak] - 4) return (Evidence(candidates[0]) >= best.E - 1 ? candidates[0] : best.Hp, false);
             // Something else only if hits clearly speak for it.
             if (_scan[peak] < best.E + 8 || Math.Abs(Math.Log(best.Hp / Scan[peak])) < 0.15) return null;
         }

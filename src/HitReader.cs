@@ -14,8 +14,13 @@ sealed class HitReader
     /// <summary>Colours of damage numbers by element. White (physical) is left out: too much other text is white.</summary>
     static readonly (int R, int G, int B)[] Colours =
         { (153, 255, 255), (255, 155, 0), (51, 204, 255), (225, 155, 255), (102, 255, 204), (255, 204, 102), (0, 234, 83) };
-    /// <summary>Reactions such as Stellar-Conduct have slanted numbers that fade from white at the top to one of these at the bottom.</summary>
-    static readonly (int R, int G, int B)[] Fading = { (140, 250, 255), (190, 170, 250) };
+    /// <summary>
+    /// The Stellar and Lunar reactions have slanted numbers that fade between white and one of these: Stellar-Conduct (the first two),
+    /// Lunar-Charged (the second as well), Lunar-Bloom, Stellar-Swirl, Lunar-Crystallize.
+    /// </summary>
+    static readonly (int R, int G, int B)[] Fading = { (140, 250, 255), (190, 170, 250), (170, 250, 160), (120, 250, 190), (250, 205, 135) };
+    /// <summary>How far a pixel may be from the colour. Strict separates digits from bright effects behind them, loose keeps faint digits whole.</summary>
+    static readonly int[] Limits = { 55, 40, 28 };
     /// <summary>How far slanted digits lean to the right, per pixel of height.</summary>
     const double Slant = 0.25;
 
@@ -26,7 +31,7 @@ sealed class HitReader
     /// <param name="f">The <see cref="Region.Field"/> part of the screen.</param>
     public List<int> Read(Frame f)
     {
-        var found = new HashSet<int>();
+        var found = new List<int>();
         // Half the reference resolution is enough, and makes this independent of the game's resolution.
         int w = Region.Field.W / 2, h = Region.Field.H / 2;
         var dist = new int[w * h];
@@ -43,7 +48,7 @@ sealed class HitReader
             }
             // The two ways complement each other: whole lines read better on calm backgrounds, rows among bright effects.
             if (near >= 250 && near <= w * h / 6) Lines(dist, w, h, found);
-            if (close >= 200) Rows(dist, w, h, found);
+            if (close >= 200) Rows(dist, w, h, Limits[0], found);
         }
         foreach (var c in Fading)
         {
@@ -59,13 +64,19 @@ sealed class HitReader
                 double k = Math.Clamp((r * dr + g * dg + b * db) / len, 0, 1);
                 dist[y * w + x] = (int)(Math.Abs(r - k * dr) + Math.Abs(g - k * dg) + Math.Abs(b - k * db));
             }
-            Rows(dist, w, h, found);
+            foreach (int limit in Limits) Rows(dist, w, h, limit, found);
         }
-        // A cut-off copy of a number that was also read completely.
-        return found.Where(n => !found.Any(m => m > n && m.ToString().Contains(n.ToString()))).ToList();
+        // Leave out cut-off copies of a number that was also read completely, and a second reading with one digit wrong.
+        return found.Where((n, i) => !found.Any(m => m > n && m.ToString().Contains(n.ToString())) && !found.Take(i).Any(m => OneDigitOff(m, n))).ToList();
     }
 
-    void Lines(int[] dist, int w, int h, HashSet<int> found)
+    static bool OneDigitOff(int a, int b)
+    {
+        string s = a.ToString(), t = b.ToString();
+        return s.Length == t.Length && s.Zip(t).Count(x => x.First != x.Second) == 1;
+    }
+
+    void Lines(int[] dist, int w, int h, List<int> found)
     {
         var g = new byte[w * h];
         for (int i = 0; i < g.Length; i++) g[i] = (byte)Math.Clamp((dist[i] - 70) * 4, 0, 255);
@@ -73,7 +84,7 @@ sealed class HitReader
     }
 
     /// <summary>Picks out digit-shaped pieces, joins neighbours of equal height, and reads each such row by itself.</summary>
-    void Rows(int[] dist, int w, int h, HashSet<int> found)
+    void Rows(int[] dist, int w, int h, int limit, List<int> found)
     {
         var label = new int[w * h];
         var pieces = new List<Piece>();
@@ -81,7 +92,7 @@ sealed class HitReader
         int id = 0;
         for (int p0 = 0; p0 < dist.Length; p0++)
         {
-            if (dist[p0] >= 55 || label[p0] != 0) continue;
+            if (dist[p0] >= limit || label[p0] != 0) continue;
             int x0 = w, y0 = h, x1 = 0, y1 = 0, n = 0;
             label[p0] = ++id; todo.Push(p0);
             while (todo.Count > 0)
@@ -93,7 +104,7 @@ sealed class HitReader
             int pw = x1 - x0 + 1, ph = y1 - y0 + 1; double fill = n / (double)(pw * ph);
             if (ph is >= 14 and <= 80 && pw >= ph * 0.22 && pw <= ph * 0.95 && fill is > 0.28 and < 0.9) pieces.Add(new(id, x0, y0, x1, y1));
 
-            void Visit(int q) { if (dist[q] < 55 && label[q] == 0) { label[q] = id; todo.Push(q); } }
+            void Visit(int q) { if (dist[q] < limit && label[q] == 0) { label[q] = id; todo.Push(q); } }
         }
 
         pieces.Sort((a, b) => a.X0.CompareTo(b.X0));
@@ -125,10 +136,10 @@ sealed class HitReader
         }
     }
 
-    static void Add(string text, HashSet<int> found)
+    static void Add(string text, List<int> found)
     {
         text = HudOcr.Digits(text);
-        if (text.Length is >= 4 and <= 7 && text.All(char.IsAsciiDigit) && text[0] != '0') found.Add(int.Parse(text));
+        if (text.Length is >= 4 and <= 7 && text.All(char.IsAsciiDigit) && text[0] != '0' && int.Parse(text) is int n && !found.Contains(n)) found.Add(n);
     }
 
     IReadOnlyList<OcrLine> Ocr(byte[] grey, int w, int h)
