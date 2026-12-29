@@ -12,8 +12,18 @@ namespace StygianDps;
 /// </summary>
 static class MonsterTable
 {
-    /// <summary>Spiral Abyss Floor 12 multiplies HP by this. Measured on four bosses; the datamine does not say it in plain numbers.</summary>
-    const double Abyss = 3.75;
+    /// <summary>
+    /// Fights with a countdown multiply HP: Spiral Abyss Floor 12, 11, 8-10 and 3-7, Imaginarium Theater and domains
+    /// (genshin-impact.fandom.com/wiki/Enemy/Level_Scaling). The likeliest comes first; hits decide.
+    /// 3,75 was measured before version 7.1. The values since then are only from the wiki, so 3,75 is still a candidate.
+    /// </summary>
+    static double[] Multipliers(int level, DateTime when) => (level >= 95, when >= new DateTime(2026, 9, 23)) switch   // version 7.1
+    {
+        (true, true) => new[] { 4.75, 3, 3.75, 2.5, 2, 1.5, 1 },
+        (true, false) => new[] { 3.75, 2.5, 2, 1.5, 1 },
+        (false, true) => new[] { 3, 4.75, 3.75, 2.5, 2, 1.5, 1 },
+        (false, false) => new[] { 2.5, 3.75, 2, 1.5, 1 }
+    };
 
     sealed record Data(double[][] curves, Dictionary<string, double[][]> bosses);
     static readonly Data D = Load();
@@ -26,12 +36,13 @@ static class MonsterTable
 
     public static string? MatchName(string ocr) => BossDb.Closest(ocr, D.bosses.Keys, 0.8);
 
-    /// <summary>Possible max HP values, the likeliest first. Empty if the name is unknown, e.g. for local legends.</summary>
-    /// <param name="timed">There is a countdown, so this is the Spiral Abyss.</param>
-    public static double[] Candidates(string name, int level, bool timed)
+    /// <summary>Possible max HP values, the likeliest first. Empty if the name is unknown, e.g. for a new boss.</summary>
+    /// <param name="timed">There is a countdown, so HP can be multiplied.</param>
+    /// <param name="when">Date of the fight, because the multipliers change between game versions.</param>
+    public static double[] Candidates(string name, int level, bool timed, DateTime when)
     {
         if (!D.bosses.TryGetValue(name, out var versions) || level < 1 || level > 200) return Array.Empty<double>();
         var hp = versions.Select(v => v[0] * D.curves[(int)v[1]][level]).ToList();
-        return (timed ? hp.Select(h => h * Abyss).Concat(hp) : hp).Select(h => Math.Round(h)).ToArray();
+        return (timed ? Multipliers(level, when) : new[] { 1.0 }).SelectMany(m => hp.Select(h => Math.Round(h * m))).ToArray();
     }
 }

@@ -28,6 +28,8 @@ sealed class Pipeline
     /// <summary>Bosses outside Stygian Onslaught met since the start, by key.</summary>
     public readonly ConcurrentDictionary<string, Boss> Others = new();
     public Func<IReadOnlyDictionary<string, double>> Overrides = () => new Dictionary<string, double>();
+    /// <summary>Date of a recording.</summary>
+    public DateTime? Recorded;
     public string RawName = "";
     public int? RawLevel;
     string? _name;   // known even when the level is unreadable, e.g. because something covers it
@@ -134,13 +136,13 @@ sealed class Pipeline
         Tracker.SetOther();
     }
 
-    static string MeasuredKey(string key, bool timed) => timed ? key + " (Abyss)" : key;
+    static string MeasuredKey(string key, bool timed) => timed ? key + " (with countdown)" : key;
 
     Boss MakeOther(string name, int level, bool timed)
     {
         var b = new Boss(name, level, 0) { Other = true };
         if (timed) _timedKeys.Add(b.Key); else _timedKeys.Remove(b.Key);
-        var possible = MonsterTable.Candidates(name, level, timed);
+        var possible = MonsterTable.Candidates(name, level, timed, Recorded ?? DateTime.Now);
         if (Overrides().TryGetValue(b.Key, out double hp)) b = b with { MaxHp = hp };
         else if (_measured.TryGetValue(MeasuredKey(b.Key, timed), out hp) && possible.Contains(hp)) b = b with { MaxHp = hp };
         else b = b with { MaxHp = possible.FirstOrDefault(), Approx = true };
@@ -171,7 +173,7 @@ sealed class Pipeline
 
         string k = boss.Key; bool timed = Tracker.Timed;
         if (!_estimators.TryGetValue(MeasuredKey(k, timed), out var est)) _estimators[MeasuredKey(k, timed)] = est = new();
-        var possible = MonsterTable.Candidates(boss.Name, boss.Level, timed);
+        var possible = MonsterTable.Candidates(boss.Name, boss.Level, timed, Recorded ?? DateTime.Now);
         _reading = Task.Run(() => { est.Add(t, drop, g.Scale, _hits.Read(g)); return (k, est.Resolve(possible)); });
         if (_wait) _reading.Wait();
     }

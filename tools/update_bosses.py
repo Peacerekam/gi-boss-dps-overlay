@@ -8,8 +8,71 @@ import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
-CURVES = ["GROW_CURVE_HP", "GROW_CURVE_HP_2"]
+CURVES = ["GROW_CURVE_HP", "GROW_CURVE_HP_2", "GROW_CURVE_HP_ENVIRONMENT"]  # the last one is for underwater
 STYGIAN_AFFIX = 5599  # on monsters made for Stygian Onslaught, whose HP comes from lunaris.moe instead
+LEGEND_AFFIX = 2101  # on local legends
+
+# The datamine does not say which local legend has which name, so this comes from the wiki:
+# https://genshin-impact.fandom.com/wiki/Local_Legend. Base HP was compared with /wiki/Enemy/Level_Scaling.
+LEGENDS = {
+    21030801: ["Churldric"],
+    26040201: ["Ruler of the Chizhang Mountains: Yiji"],
+    26040301: ["Ruler of the Chizhang Mountains: Tianyu"],
+    26162301: ["Dobharcu, Lord of the Hidden", "Fading Veteran"],
+    26162201: ["Angelica, Fairy Knight Twin", "Medoro, Fairy Knight Twin", "Murgleis, Sword of the Gorge", "Cortana, Sword of the Gorge"],
+    26162101: ["Iron Viscount", "Ocean Circuit Judge"],
+    26162401: ["Luachra the Brilliant"],
+    26162501: ["Chassanion", "Mageblade Corrouge"],
+    20051002: ["Ninianne of the Lake"],
+    20051102: ["Vivianne of the Lake"],
+    23060301: ["Yseut"],
+    23060401: ["Deianeira of Snezhevna"],
+    24061301: ["Automated Supercomputing Field Generator"],
+    25010801: ["Liam"],
+    25060201: ["Rocky Avildsen"],
+    26051201: ["Cineas"],
+    28022601: ['"He Never Dies"'],
+    26260601: ['"Ichcahuipilli\'s Aegis"'],
+    26260401: ['"Atlatl\'s Blessing"'],
+    25515301: ["Cihuacoatl of Chimeric Bone"],
+    25515101: ['"Tlatzacuilotl"'],
+    26260501: ['"Chimalli\'s Shade"'],
+    25516201: ["Ironbeard"],
+    26261001: ['"Potapo\'s Solidarity"'],
+    26260701: ['"Tupayo\'s Aid"'],
+    26240301: ['"Spirit of the Fallen Dawnstar"'],
+    26261201: ['"Tupu\'s Lushness"'],
+    25515601: ["Reji"],
+    25515201: ['"Sappho Amidst the Waves"'],
+    28021301: ["Cocijo"],
+    23011601: ["Polychrome Tri-Stars: Vasily"],
+    23011101: ["Polychrome Tri-Stars: Sidorenko"],
+    23011301: ["Polychrome Tri-Stars: Nomokonov"],
+    23021101: ['"Balachko"'],
+    24030401: ['"Bronzelock"'],
+    25515501: ["Rilai"],
+    26250301: ["The Peak"],
+    28022801: ['"Battlegoat"', '"Ironclaw"'],
+    26270401: ['"Infinitesimal"'],
+    25560201: ["The Last Survivor of Tenochtzitoc"],
+    22132001: ["Sigurd"],
+    26162601: ["Crab Tsar"],
+    23079402: ["Raskolnikov"],
+    20081201: ["Hexadecatonic Mandragora"],
+    26300502: ['"The Homesick Lone Wolf"'],
+    25600101: ["Hiljetta"],
+    20012301: ["Prism Slime"],
+    24090701: ["Mushteshir"],
+    26120501: ['"Maha Vasudevayaputra"'],
+    25139001: ["Churin"],
+    26310601: ["Bandersnatch"],
+    25133801: ["Furiosa"],
+    25137101: ["Elder Blighttree"],
+    25132901: ["Rowdy Beast Host: Verkhovensky"],
+    25133001: ["Rowdy Beast Host: Varvara"],
+    25133101: ["Rowdy Beast Host: Stavrogin"],
+}
+WIKI_ONLY = {"Ancient Ironquill": [414.203, 1]}  # no matching monster found in the datamine
 
 root = Path(sys.argv[1])
 load = lambda p: json.loads((root / p).read_text(encoding="utf8"))
@@ -26,10 +89,18 @@ for m in excel("Monster"):
     if curve not in CURVES or m.get("hpBase", 0) < 10 or STYGIAN_AFFIX in (m.get("affix") or []):
         continue
     hp = (round(m["hpBase"], 3), CURVES.index(curve))
-    for name in {text.get(str(d.get("nameTextMapHash")), ""), title.get(d.get("titleID"), "")} - {""}:
+    names = {text.get(str(d.get("nameTextMapHash")), ""), title.get(d.get("titleID"), "")} - {""}
+    if LEGEND_AFFIX in (m.get("affix") or []):
+        names = LEGENDS.get(m["id"], [])
+    for name in names:
         found[name][hp] += 1
 
 bosses = {n: [list(hp) for hp, _ in sorted(c.items(), key=lambda x: (-x[1], x[0][0]))] for n, c in sorted(found.items())}
+for names in LEGENDS.values():
+    for name in names:
+        if name not in bosses:
+            print("No longer in the datamine:", name)
+bosses |= {n: [hp] for n, hp in WIKI_ONLY.items()}
 curves = [[0] * 201 for _ in CURVES]
 for level in excel("MonsterCurve"):
     for i in level["curveInfos"]:

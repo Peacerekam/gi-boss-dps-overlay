@@ -82,7 +82,7 @@ sealed class BossDb
     public static string? Closest(string ocr, IEnumerable<string> names, double similarity)
     {
         string a = Norm(ocr);
-        if (a.Length < 5) return null;
+        if (a.Length < 4) return null;
         var best = names
             .Select(n => (n, sim: 1 - Distance(a, Norm(n)) / (double)Math.Max(a.Length, Norm(n).Length)))
             .OrderByDescending(x => x.sim).FirstOrDefault();

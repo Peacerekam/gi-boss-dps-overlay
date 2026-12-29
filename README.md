@@ -42,11 +42,12 @@ Next to the exe: `config.json` (all settings), `runs.csv` (one row per attempt),
 
 - Open world, weekly and Spiral Abyss bosses and local legends work without any setup. "DPS needed" is only shown in Stygian.
 - The fight lasts from the first damage until the bar goes away. Without a countdown, real time is used.
-- One name can have several HP values, and the Abyss (Floor 12) multiplies them by 3,75. `HitReader` and `HpEstimator` compare
+- One name can have several HP values, and the Abyss multiplies them (Floor 12 by 4,75 since version 7.1). `HitReader` and `HpEstimator` compare
   the damage numbers on screen with how far the bar moves to find out which one it is. Until enough hits agree, numbers start
   with `~`. Once found, it is remembered in `cache/measured.json`.
-- Local legends are not in the game data under their name, so their HP can only come from hits. Often too few can be read;
-  then DPS is shown in % of boss HP per second. You can enter the max HP in Settings after meeting the boss.
+- Local legends: the game data has their HP but not which name it belongs to. That list is in `tools/update_bosses.py`, from the
+  Genshin Fandom wiki, so new legends have to be added there. Lower world levels only lower the boss level, which is read from the screen.
+- Co-op raises boss HP, which is not taken into account.
 - After a game update with new bosses: `python tools/update_bosses.py <GenshinData folder>`, then rebuild.
 
 ## Test on a recording (needs ffmpeg in PATH)
