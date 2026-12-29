@@ -102,23 +102,25 @@ sealed class BossDb
         System.Text.RegularExpressions.Regex.Match(levelName, @"^[^:]*(:.*(?= [-\u2013\u2014] ))?").Value.Trim();
 
     /// <summary>Fuzzy-matches an OCR'd name; tolerates a few misread characters.</summary>
-    public string? MatchName(string ocr) => Closest(ocr, Bosses.Select(b => b.Name).Distinct(), 0.7);
+    /// <returns>The English name.</returns>
+    public string? MatchName(string ocr, GameLanguage language) => language.Match(ocr, Bosses.Select(b => b.Name).ToHashSet(), 0.7);
 
-    public static string? Closest(string ocr, IEnumerable<string> names, double similarity)
+    /// <returns>The result that belongs to the closest name. Null if nothing is close, or if names with different results are equally close.</returns>
+    public static string? Closest(string ocr, IEnumerable<(string Name, string Result)> names, double similarity, int minLetters)
     {
-        string a = Norm(ocr);
-        if (a.Length < 4) return null;
+        string a = GameLanguage.Letters(ocr);
+        if (ocr.Count(char.IsLetter) < minLetters) return null;
         var best = names
-            .Select(n => (n, sim: 1 - Distance(a, Norm(n)) / (double)Math.Max(a.Length, Norm(n).Length)))
-            .OrderByDescending(x => x.sim).FirstOrDefault();
-        return best.sim >= similarity ? best.n : null;
+            .Select(n => (n.Result, b: GameLanguage.Letters(n.Name)))
+            .Select(n => (n.Result, sim: 1 - Distance(a, n.b) / (double)Math.Max(a.Length, n.b.Length)))
+            .OrderByDescending(x => x.sim).ToList();
+        if (best.Count == 0 || best[0].sim < similarity) return null;
+        return best.TakeWhile(x => x.sim == best[0].sim).All(x => x.Result == best[0].Result) ? best[0].Result : null;
     }
 
     public Boss? Find(string name, int level) => Bosses.FirstOrDefault(b => b.Name == name && b.Level == level);
 
-    static string Norm(string s) => new(s.Where(char.IsLetter).Select(char.ToLowerInvariant).ToArray());
-
-    static int Distance(string a, string b)
+    public static int Distance(string a, string b)
     {
         var d = Enumerable.Range(0, b.Length + 1).ToArray();
         for (int i = 1; i <= a.Length; i++)

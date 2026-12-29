@@ -15,6 +15,8 @@ sealed class Config
 {
     /// <summary>Exact window titles to attach to.</summary>
     public string[] WindowTitles { get; set; } = { "Genshin Impact", "原神" };
+    /// <summary>Text language of the game, as in <see cref="GameLanguage.Code"/>. Empty: whatever the game is set to.</summary>
+    public string GameLanguage { get; set; } = "";
     public OverlayLook Look { get; set; } = OverlayLook.Panel;
     [JsonIgnore] public bool InGameLook => Look != OverlayLook.Panel;
     /// <summary>Overlay position inside the game window, in 1440p-reference pixels.</summary>

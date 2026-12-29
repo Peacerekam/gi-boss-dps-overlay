@@ -28,6 +28,10 @@ sealed class Live
     volatile bool _reload;
     readonly string _cache;
     readonly string? _title;
+    /// <summary>The game's language, as chosen or found.</summary>
+    public volatile GameLanguage Language = GameLanguage.English;
+    /// <summary>Windows has no text recognition for <see cref="Language"/>.</summary>
+    public volatile bool Unreadable;
     /// <summary>Attached to a window other than the game, for tests.</summary>
     public bool OtherWindow => _title != null;
 
@@ -61,7 +65,8 @@ sealed class Live
         var clock = Stopwatch.StartNew();
         pipe.Tracker.Finished += () => RunLog.Add(pipe.Tracker, pipe.Boss, DateTime.Now);
         Task<BossDb> load = BossDb.LoadAsync(BossDb.SeasonAt(DateTime.Now), _cache, _cfg.HpOverrides);
-        double nextLoad = 0, ms = 0;
+        double nextLoad = 0, nextLanguage = 0, ms = 0;
+        string? chosen = null;
         IntPtr win = IntPtr.Zero;
         bool reloading = false;
 
@@ -80,8 +85,17 @@ sealed class Live
                 }
             }
 
+            // The language can only be changed outside of a fight.
+            if (pipe.Tracker.State != FightState.Fighting && (t >= nextLanguage || chosen != _cfg.GameLanguage))
+            {
+                nextLanguage = t + 5; chosen = _cfg.GameLanguage;
+                Language = GameLanguage.Find(chosen) ?? GameLanguage.OfGame(_cfg.WindowTitles) ?? GameLanguage.English;
+                Unreadable = !pipe.Use(Language);
+            }
+            string? problem = error ?? (Unreadable ? $"Windows cannot read {Language.Name} yet, see Settings" : null);
+
             win = _title != null ? Native.FindWindow(null, _title) : _cfg.WindowTitles.Select(x => Native.FindWindow("UnityWndClass", x)).FirstOrDefault(h => h != IntPtr.Zero);
-            if (win == IntPtr.Zero || Native.IsIconic(win) || !Native.GetClientRect(win, out var rc) || rc.R < 640) { Latest = Empty(error); ms = -450; continue; }
+            if (win == IntPtr.Zero || Native.IsIconic(win) || !Native.GetClientRect(win, out var rc) || rc.R < 640) { Latest = Empty(problem); ms = -450; continue; }
             var o = new Native.POINT(); Native.ClientToScreen(win, ref o);
             bool fg = _title != null || Native.GetForegroundWindow() == win;
 
@@ -99,7 +113,7 @@ sealed class Live
             double hp = b?.MaxHp ?? 0;
             ms = clock.Elapsed.TotalSeconds * 1000 - t * 1000;
             Latest = new(true, fg, reading, o.X, o.Y, rc.R, rc.B, Math.Min(rc.B / 1440.0, rc.R / 2560.0), reading ? pipe.View : GameView.None, k.State, b?.Name, b?.Level ?? 0, hp, k.Timed, k.Other, b?.Approx ?? false, k.Fraction, k.Elapsed, k.TimeLimit,
-                k.AverageRate, k.WindowRate, k.History.ToArray(), error, ms);
+                k.AverageRate, k.WindowRate, k.History.ToArray(), problem, ms);
         }
     }
 

@@ -48,6 +48,10 @@ sealed class Pipeline
     double _endedAt = double.NaN, _nextWatch; int _resultsMissed;
 
     readonly HudOcr _ocr = new();
+    public GameLanguage Language => _ocr.Language;
+    /// <summary>Changes the language that names and results are read in.</summary>
+    /// <returns>False if Windows cannot read it.</returns>
+    public bool Use(GameLanguage language) => _ocr.Use(language);
     readonly List<Boss> _votes = new();
     double _nextTimer, _nextName, _nextResult, _nextParty;
 
@@ -78,7 +82,7 @@ sealed class Pipeline
         Tracker.Started += () => { _votes.Clear(); Boss = null; _name = null; _stable = double.NaN; _lastBars.Clear(); };
         Tracker.CountdownFound += () =>
         {
-            if (Boss is { } b && (_db == null || _db.MatchName(b.Name) is not string n || _db.Find(n, b.Level) == null)) Boss = MakeOther(b.Name, b.Level, timed: true);
+            if (Boss is { } b && (_db == null || _db.MatchName(b.Name, GameLanguage.English) is not string n || _db.Find(n, b.Level) == null)) Boss = MakeOther(b.Name, b.Level, timed: true);
             else Tracker.RestartAsStygian();
         };
     }
@@ -152,10 +156,11 @@ sealed class Pipeline
         if (double.IsNaN(_barSince)) _barSince = t;
         if (t - _barSince < 0.8 || t < _nextName) return false;
         _nextName = t + 0.4;
-        RawName = _ocr.ReadName(f); RawLevel = _ocr.ReadLevel(f, Bar.Wide);
-        if (RawLevel is not int level || RawName.Count(char.IsLetter) < 4) return false;
+        string? n = null;
+        RawName = _ocr.ReadName(f, x => (n = _db?.MatchName(x, Language)) ?? MonsterTable.MatchName(x, Language)).Raw; RawLevel = _ocr.ReadLevel(f, Bar.Wide);
+        if (RawLevel is not int level || RawName.Count(char.IsLetter) < Language.MinLetters) return false;
         // A current Stygian boss normally has a countdown, so something probably covers it.
-        bool stygian = _db?.MatchName(RawName) is string n && _db.Find(n, level) != null;
+        bool stygian = n != null && _db!.Find(n, level) != null;
         return ++_untimedReads >= (stygian ? 12 : 2);
     }
 
@@ -163,9 +168,9 @@ sealed class Pipeline
     {
         if (Tracker.Timed && _db == null) return;   // could be a Stygian boss
         _nextName = t + 0.4;
-        RawName = _ocr.ReadName(f);
+        string? stygian = null;
+        (RawName, _) = _ocr.ReadName(f, x => (stygian = Tracker.Timed ? _db!.MatchName(x, Language) : null) ?? MonsterTable.MatchName(x, Language));
         RawLevel = _ocr.ReadLevel(f, Bar.Wide);
-        string? stygian = Tracker.Timed ? _db!.MatchName(RawName) : null;
         _name = stygian ?? _name;
         if (RawLevel is not int level) return;
         if (stygian != null && _db!.Find(stygian, level) is Boss s)
@@ -174,8 +179,8 @@ sealed class Pipeline
             Boss = _votes.Where(v => !v.Other).GroupBy(v => v).OrderByDescending(g => g.Count()).First().Key;
             return;
         }
-        string name = MonsterTable.MatchName(RawName) ?? RawName;
-        if (name.Count(char.IsLetter) < 4 || _votes.Any(v => !v.Other)) return;
+        string name = MonsterTable.MatchName(RawName, Language) ?? RawName;
+        if (name.Count(char.IsLetter) < Language.MinLetters || _votes.Any(v => !v.Other)) return;
         _votes.Add(new(name, level, 0) { Other = true });
         // One misread level must not turn a Stygian fight into something else.
         int need = !Tracker.Timed ? 1 : stygian != null ? 4 : 2;

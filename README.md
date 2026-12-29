@@ -37,7 +37,7 @@ The picture at the top shows the **In-game + Graph** look in Stygian Onslaught. 
 ## How to use
 
 1. Put `GiBossDps.exe` in a folder of its own and start it. There is nothing to install.
-2. Run Genshin Impact in **borderless or windowed** mode, with the game language set to **English**.
+2. Run Genshin Impact in **borderless or windowed** mode.
 3. Fight a boss. The overlay shows the numbers by itself.
 
 You can change the look of the overlay on the **Live** tab, and its size and opacity in **Settings**.
@@ -68,7 +68,20 @@ Other bosses need this check because the same boss can have different HP in diff
 
 - 64-bit Windows 10 (version 2004) or later
 - Windows' English text recognition. If the app says that no OCR language is installed, or doesn't recognise bosses, add English (United States) in the Windows language settings.
+- For some game languages, Windows' text recognition for that language too (see below).
 - A 16:9 screen. Other shapes may work, but have not been tested.
+
+## Game languages
+
+The app follows the language of the game by itself. You can also choose it in **Settings**. The app itself, and the boss names it shows, are in English.
+
+| Game language | What you need |
+|---|---|
+| English, German, French, Spanish, Portuguese, Italian, Turkish, Indonesian, Vietnamese | Nothing |
+| Japanese, Korean, Chinese, Russian | Add that language in the Windows language settings. Windows itself can stay in your own language. |
+| Thai | Windows can't read Thai, so only bosses with an English name are recognised |
+
+Languages other than English were only tested with edited recordings so far. If something isn't recognised in yours, please [open an issue](../../issues) with a screenshot of the fight.
 
 ## Good to know
 

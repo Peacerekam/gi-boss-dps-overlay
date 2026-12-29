@@ -45,7 +45,8 @@ static class MonsterTable
         return JsonSerializer.Deserialize<Data>(s)!;
     }
 
-    public static string? MatchName(string ocr) => BossDb.Closest(ocr, D.bosses.Keys, 0.8);
+    /// <returns>The English name.</returns>
+    public static string? MatchName(string ocr, GameLanguage language) => language.Match(ocr, D.bosses.Keys, 0.8);
 
     /// <summary>Possible max HP values, the likeliest first. Empty if the name is unknown, e.g. for a new boss.</summary>
     /// <param name="timed">There is a countdown, so HP can be multiplied.</param>

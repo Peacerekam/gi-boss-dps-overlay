@@ -33,7 +33,7 @@ To get it back from the tray, double-click the icon or start the app again.
 - **Runs**: past attempts from `runs.csv`. Click one to see its DPS chart (average of the last 5, 10, 20 or any other number of seconds; point at it for the
   exact numbers) and the DPS and damage of each rotation.
   Text in the tables can be selected and copied; a double click selects a whole cell. Clear runs moves all of it to the Recycle Bin.
-- **Settings**: overlay size, opacity and hiding from recordings, boss max HP, screenshots per second, game window title.
+- **Settings**: overlay size, opacity and hiding from recordings, boss max HP, screenshots per second, game language, game window title.
 
 Closing the window closes the app. The fight is still read while you click around in another window, as long as nothing is in
 front of the boss HP bar.
@@ -47,6 +47,9 @@ over time, one file per attempt), `cache/` (boss HP, and a copy of the game's fo
 
 1. `BarReader`: length of the red fill = current HP. The yellow "recent damage" trail is ignored, and small things that cover a part of the fill are skipped.
 2. `HudOcr`: Windows' built-in OCR reads the timer (10x/s), boss name and `Lv.`.
+   Numbers are always read with the English engine, names and titles with that of the `GameLanguage`. English is good enough for languages with Latin letters, since
+   accents and lookalikes (ı/l, ç/q) are ignored. `src/names.json` turns the translated names into the English ones, which everything else uses.
+   The language comes from the game's settings in the registry (`GameLanguage.OfGame`), unless one is chosen in Settings.
 3. `BossDb`: name + level -> max HP, from lunaris.moe. One download per 42-day season, then cached.
    For Menacing (Lv. 100), lunaris.moe leaves out the extra HP of that difficulty, so those values are a list in `BossDb`. It needs new ones every season; without them
    DPS on Menacing is shown in % of boss HP, unless you enter the max HP in Settings.
@@ -81,12 +84,14 @@ over time, one file per attempt), `cache/` (boss HP, and a copy of the game's fo
     bin/test/GiBossDps.exe --window "Some Player Title"                        # live overlay on any window
 
 `--save` adds the attempts to the Runs tab of that build. `--rotations bin/out/data/runs/*.csv` prints the rotations of saved runs, with and without
-the help of character swaps. `--csv out.csv` writes every reading, `--start 280` skips ahead, `--height 1080` simulates a lower resolution.
+the help of character swaps. `--csv out.csv` writes every reading, `--start 280` skips ahead, `--height 1080` simulates a lower resolution, `--language DE` reads a recording in another game language (codes in `GameLanguage`).
 
 ## Limits
 
 - 1 bar pixel is 0,185 % of boss HP at 1440p, so single small hits are invisible; totals are not affected.
-- Boss names are matched in English only.
+- Other game languages were only tested with the English texts of recordings replaced by the translated ones, not in the real game. Where the level
+  sits next to the bar, and whether long texts are shrunk, is assumed to be as in English. Russian could not be tested without its Windows language.
+- Thai cannot be read by Windows. Names in Latin letters work; a clear is recognized by the time next to the boss.
 - Don't place the overlay over the boss name, `Lv.`, HP bar or timer: it reads the same screen you see.
   It turns red and says what it is in the way of. Not needed with `HideFromRecordings`, which also hides it from itself.
 - The in-game look was only checked on 16:9. On wider windows it expects the objectives at the left edge. Quests with long texts can

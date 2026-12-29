@@ -38,6 +38,9 @@ sealed class MainWindow : Window
     readonly Button _clear = new() { Content = "Clear runs", HorizontalAlignment = HorizontalAlignment.Right };
     readonly StackPanel _confirm = new() { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Visibility = Visibility.Collapsed };
     readonly TextBlock _confirmText = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new(0, 0, 8, 0) };
+    readonly ComboBox _language = new() { MinWidth = 180, HorizontalAlignment = HorizontalAlignment.Left };
+    readonly TextBlock _languageInfo = Hint("");
+    Button _addLanguage = null!;   // set with the settings page
     readonly ComboBox _boss = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
     readonly TextBox _hp = new() { MinWidth = 130 };
     readonly TextBlock _hpInfo = Hint("");
@@ -261,6 +264,14 @@ sealed class MainWindow : Window
         p.Children.Add(row); p.Children.Add(_hpInfo);
 
         p.Children.Add(Head("Reading the game"));
+        p.Children.Add(new TextBlock { Text = "Game language", Margin = new(0, 2, 0, 2) });
+        AutomationProperties.SetName(_language, "Game language");
+        _language.Items.Add("Same as the game");
+        foreach (var l in GameLanguage.All) _language.Items.Add(l.Name);
+        _language.SelectedIndex = Array.IndexOf(GameLanguage.All, GameLanguage.Find(_cfg.GameLanguage)) + 1;
+        _language.SelectionChanged += (_, _) => { _cfg.GameLanguage = _language.SelectedIndex > 0 ? GameLanguage.All[_language.SelectedIndex - 1].Code : ""; SaveSoon(); };
+        _addLanguage = Button("Open Windows language settings", () => Shell("ms-settings:regionlanguage")); _addLanguage.HorizontalAlignment = HorizontalAlignment.Left;
+        p.Children.Add(_language); p.Children.Add(_languageInfo); p.Children.Add(_addLanguage);
         p.Children.Add(Slide("Screenshots per second", 5, 60, 1, _cfg.CaptureFps, v => $"{v:0}", v => _cfg.CaptureFps = (int)v, out _));
         var titles = new TextBox { Text = string.Join("; ", _cfg.WindowTitles), Margin = new(0, 2, 0, 0) };
         AutomationProperties.SetName(titles, "Game window title");
@@ -285,6 +296,17 @@ sealed class MainWindow : Window
         return new ScrollViewer { Content = p, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
     }
 
+    void ShowLanguage()
+    {
+        var l = _live.Language;
+        _languageInfo.Text = (_cfg.GameLanguage == "" ? $"The game is set to {l.Name}. " : "")
+            + (_live.Unreadable ? $"Windows cannot read {l.Name} yet. Add it as a language in the Windows settings, then restart this app. Your Windows can stay in its own language."
+            : l.Code == "TH" ? "Windows cannot read Thai, so only bosses with an English name are recognized."
+            : l != GameLanguage.English ? "Bosses are shown with their English names." : "");
+        _languageInfo.Visibility = _languageInfo.Text != "" ? Visibility.Visible : Visibility.Collapsed;
+        _addLanguage.Visibility = _live.Unreadable ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     void Refresh()
     {
         if (_detailsDue && Mouse.LeftButton == MouseButtonState.Released) ShowDetails();
@@ -292,6 +314,7 @@ sealed class MainWindow : Window
         if (!IsVisible || WindowState == WindowState.Minimized || _live.Latest is not { } s) return;
 
         _panel.Update(s, s.Error ?? "");
+        ShowLanguage();
         _show.IsChecked = _cfg.ShowOverlay;
         bool game = _cfg.InGameLook;
         _previewBox.Visibility = _fixedHint.Visibility = game ? Visibility.Visible : Visibility.Collapsed;

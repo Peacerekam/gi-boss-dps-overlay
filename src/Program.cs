@@ -13,7 +13,7 @@ static class Program
         if (Opt("--replay") is string file)
         {
             Console.OutputEncoding = System.Text.Encoding.UTF8;
-            Replay.Run(file, int.Parse(Opt("--height") ?? "1440"), double.Parse(Opt("--start") ?? "0", System.Globalization.CultureInfo.InvariantCulture), Opt("--csv"), DataFolder.Cache, args.Contains("--save")).GetAwaiter().GetResult();
+            Replay.Run(file, int.Parse(Opt("--height") ?? "1440"), double.Parse(Opt("--start") ?? "0", System.Globalization.CultureInfo.InvariantCulture), Opt("--csv"), DataFolder.Cache, args.Contains("--save"), Opt("--language")).GetAwaiter().GetResult();
             return 0;
         }
 

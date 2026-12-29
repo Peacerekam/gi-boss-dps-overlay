@@ -12,7 +12,7 @@ C#/WPF overlay that shows DPS in Genshin's Stygian Onslaught (the main focus) an
 
 `Program` starts `Live` (screenshots) or `Replay` (ffmpeg frames). Both feed `Pipeline`, which runs `BarReader` and `HudOcr` and passes the readings to `FightTracker`. `Live` publishes a `Snapshot` from its capture thread, and the UI thread polls it: `MainWindow` (the app window, with all settings) and `Overlay` (optional, in-game) each show it in a `DpsPanel`. With `Config.Look` set to `Game` or `GameGraph` (the same plus a `DpsGraph`), `Overlay` shows the pieces of `GameHud` instead, and `MainWindow` adds a `GamePreview` of them.
 
-A Stygian fight has a countdown and a name + level from the current season (`BossDb`). Anything else is an "other" fight (`Boss.Other`, `FightTracker.Other`): max HP from `MonsterTable`, picked or estimated by `HpEstimator` from damage numbers.
+A Stygian fight has a countdown and a name + level from the current season (`BossDb`). `tools/update_bosses.py` makes `bosses.json` (HP) and `names.json` (translations). Anything else is an "other" fight (`Boss.Other`, `FightTracker.Other`): max HP from `MonsterTable`, picked or estimated by `HpEstimator` from damage numbers.
 
 A finished fight goes to `RunLog` (row in `runs.csv`, `Timeline` in `runs/`). The Runs tab shows it in `RunDetails` and `RunChart`, with `Rotations` worked out when a run is opened, so changes to that also apply to old runs.
 
@@ -30,13 +30,16 @@ Needs the .NET 11 SDK, ffmpeg in PATH (replay only) and Windows' English OCR lan
 - This repository is public, as is everything in it, including this file: no personal data, no recordings, no files from the game. Commit with the GitHub no-reply address. Push `main` when the user asks.
 - To test `Updater`: publish two copies with `-p:DefineConstants=UPDATE_TEST` and different `-p:Version`, and set `GIBOSSDPS_TEST_FEED` to a local server with `latest.json` (like GitHub's API) and `v<version>/GiBossDps.exe`.
 - Get folders from `DataFolder`, not `AppContext.BaseDirectory`, which is a temporary folder in the standalone exe.
-- Replay runs the same pipeline as live, so there are no other tests: replay several recordings after any change to reading or tracking code, and compare clear times with the game's results screen.
+- Replay runs the same pipeline as live, so there are no other tests: replay several recordings after any change to reading or tracking code, and compare clear times with the game's results screen. Replay with `--language` reads other game languages; without it, English.
 - To debug a misread, add `--csv out.csv` (every reading, per frame) and compare it with frames extracted by ffmpeg. GPU decoding (`-hwaccel cuda`) needs `-threads 1` before `-i`.
 - After changes to `Rotations`: replay with `--save` into a test build, then `--rotations <files>` shows the starts found with and without character swaps. The two should roughly agree.
 - Replay does not cover screen capture or the overlay window. `--window "<title>"` runs the live path on any window, such as a video player.
 
 ## Reading the HUD
 
+- The game can be in any of its 15 languages (`GameLanguage`), but bosses have their English name everywhere in the code, in `runs.csv` and in the settings. Only `HudOcr` and `GameLanguage` deal with translated text.
+- There are no real recordings in other languages. To test one, burn the texts from the datamine's TextMap into an English recording (game font, same size) and replay it with `--language <code>`. CJK and Russian need that language in Windows; `--language` says so if it is missing.
+- If two names fit equally well, `BossDb.Closest` finds none: no DPS is better than a wrong one.
 - Must work at any resolution. Coordinates are 2560x1440 reference pixels scaled through `Region` / `Frame.Scale`; never use raw screen pixels. Check with `--height 1080` and `--height 720`.
 - Only 16:9 has been checked. 4K, 16:10 and ultrawide positions are assumptions.
 - Never base a rule on one frame. Recordings can contain generated frames (e.g. NVIDIA Smooth Motion) with a smeared or half-dissolved HUD, and OCR can misread the same digit several times in a row.

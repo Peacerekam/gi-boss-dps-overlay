@@ -27,12 +27,13 @@ static class Replay
         }
     }
 
-    public static async Task Run(string file, int height, double start, string? csv, string cacheDir, bool save)
+    public static async Task Run(string file, int height, double start, string? csv, string cacheDir, bool save, string? language)
     {
         // Stygian Onslaught did not exist yet in older recordings.
         var recorded = File.GetLastWriteTime(file);
         var db = recorded < BossDb.FirstStart ? new BossDb(0) : await BossDb.LoadAsync(BossDb.SeasonAt(recorded), cacheDir, Config.Load().HpOverrides);
         var pipe = new Pipeline(null, wait: true) { Db = db, Recorded = recorded, Overrides = () => Config.Load().HpOverrides, WatchResults = () => csv != null };
+        if (language != null && (GameLanguage.Find(language) is not GameLanguage l || !pipe.Use(l))) { Console.WriteLine($"Unknown language, or Windows cannot read it: {language}"); return; }
         var log = csv == null ? null : new StreamWriter(csv);
         log?.WriteLine("t,visible,raw,timer,state,elapsed,frac,winrate,name,level,boss,view,slot");
         double t0 = 0;
