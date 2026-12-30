@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 namespace GiBossDps;
 
 /// <summary>What the game shows right now, for looks that behave like a part of its HUD.</summary>
-/// <param name="Summary">The boss HUD is gone after a kill, and there is no results screen.</param>
+/// <param name="Summary">The boss HUD is gone, and there will be no results screen.</param>
 enum GameView { None, Fight, Paused, Results, Summary }
 
 /// <summary>Frame in, fight state out. Used unchanged by both the live overlay and video replay.</summary>
@@ -45,7 +45,11 @@ sealed class Pipeline
     public GameView View { get; private set; }
     /// <summary>Keep looking at the results screen after a fight, to know when it closes.</summary>
     public Func<bool> WatchResults = () => false;
-    double _endedAt = double.NaN, _nextWatch; int _resultsMissed;
+    double _nextWatch; int _resultsMissed;
+    /// <summary>How long to show a summary after a fight without a results screen, in seconds.</summary>
+    public Func<double> SummarySeconds = () => 10;
+    double _summaryAt = double.NaN, _nextHud; bool _menu;
+    double _partySince, _partySeen = double.NegativeInfinity;
 
     readonly HudOcr _ocr = new();
     public GameLanguage Language => _ocr.Language;
@@ -113,30 +117,31 @@ sealed class Pipeline
         }
         Tracker.Update(t, Bar, Timer, dimmed, result.Title, result.Seconds, !fighting && UntimedBoss(f, t));
 
-        View = Look(t, results);
+        View = Look(t, results, corner, party);
         if (Tracker.State != FightState.Fighting) return;
         if (t >= _nextParty || t < _nextParty - 1)
         {
             _nextParty = t + 0.095;
-            Tracker.OnField(Slot = party() is Frame p ? PartyReader.Read(p) : 0);
+            Tracker.OnField(Slot = ReadParty(t, party));
         }
         if (Tracker.WantsMenu && corner() is Frame c && BarReader.IsMenu(c)) Tracker.MenuSeen();
         if (Bar.Visible && _votes.Count < 5 && t >= _nextName && Boss is not { Other: true }) Identify(f, t);
         if (Boss is { Unconfirmed: true } b) Measure(b, t, field);
     }
 
-    GameView Look(double t, Func<Frame?> results)
+    GameView Look(double t, Func<Frame?> results, Func<Frame?> corner, Func<Frame?> party)
     {
         if (Tracker.State == FightState.Fighting)
         {
-            _endedAt = double.NaN; _resultsMissed = 0;
+            _resultsMissed = 0;
             // Damage numbers can cover the bar for a moment. The countdown is still there then, but not every boss has one.
-            if (Tracker.InMenu || Tracker.HudGone > (Tracker.Timed ? 0.35 : 1.2)) return GameView.None;
+            if (Tracker.InMenu) return GameView.None;
+            if (Tracker.HudGone > (Tracker.Timed ? 0.35 : 1.2)) return Tracker.Other ? Summary(t, corner, party) : GameView.None;
+            _summaryAt = double.NaN;
             return Tracker.Paused ? GameView.Paused : GameView.Fight;
         }
         if (Tracker.State == FightState.Idle) return GameView.None;
-        if (double.IsNaN(_endedAt)) _endedAt = t;
-        if (Tracker.Other) return Tracker.State == FightState.Cleared && t - _endedAt < 8 ? GameView.Summary : GameView.None;
+        if (Tracker.Other) return Summary(t, corner, party);
 
         // Until the official time is known the numbers can still change.
         if (Tracker.State is not (FightState.Cleared or FightState.TimedOut or FightState.Failed) || Tracker.AwaitingTime || _resultsMissed >= 2 || !WatchResults()) return GameView.None;
@@ -145,6 +150,37 @@ sealed class Pipeline
         // One frame can be misread, so it takes two to say that the screen was closed.
         if (results() is Frame f && _ocr.ReadResults(f, null, 0).Title != ResultTitle.None) { _resultsMissed = 0; return GameView.Results; }
         return ++_resultsMissed >= 2 ? GameView.None : View;
+    }
+
+    int ReadParty(double t, Func<Frame?> party)
+    {
+        int slot = party() is Frame p ? PartyReader.Read(p) : 0;
+        if (slot == 0) return 0;
+        if (t - _partySeen > 0.5) _partySince = t;
+        _partySeen = t;
+        return slot;
+    }
+
+    /// <summary>After a kill the bar is gone at once, but it can take some seconds to be sure that it was one.</summary>
+    GameView Summary(double t, Func<Frame?> corner, Func<Frame?> party)
+    {
+        if (double.IsNaN(_summaryAt)) { _nextHud = t; _menu = false; }
+        else if (t - _summaryAt >= SummarySeconds()) return GameView.None;
+        if (Tracker.DealtFraction <= 0 || SummarySeconds() <= 0) return GameView.None;
+
+        // The boss may still be alive: burst cutscenes hide the bar as well, but also the party list.
+        bool dead = Tracker.State == FightState.Cleared;
+        if (t >= _nextHud)
+        {
+            _nextHud = t + 0.1;
+            _menu = corner() is Frame c && BarReader.IsMenu(c);
+            if (Tracker.State != FightState.Fighting) ReadParty(t, party);
+        }
+        // When a cutscene ends, the list can be back a moment before the bar.
+        bool hud = double.IsNaN(_summaryAt) ? t - _partySeen < 0.3 && _partySeen - _partySince > 0.4 : t - _partySeen < 1;
+        if (_menu || !dead && !hud) return GameView.None;
+        if (double.IsNaN(_summaryAt)) _summaryAt = t;
+        return GameView.Summary;
     }
 
     /// <summary>True once a boss has been there for a while without any countdown.</summary>

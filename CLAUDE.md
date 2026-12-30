@@ -49,7 +49,7 @@ Needs the .NET 11 SDK, ffmpeg in PATH (replay only) and Windows' English OCR lan
 - The game's font (HYWenHei 85W) is commercial: never add it to the repository or the exe. `GameFont` copies it from the installed game to `data/cache/game-font.ttf`, else uses Candara. To test the fallback, replace that copy with a broken file of the same size.
 - The pieces of `GameHud` have fixed places that must not overlap `Region.Needed`. After moving one, burn it into a recording with ffmpeg and check that the replay results stay the same.
 - The left edge below the objectives and the gap between the menu icons and the party (top right) are free in Stygian, the Abyss, local legends and the open world. The custom training stage in some recordings fills the left side with its own DPS meter.
-- `--csv` also logs `GameView`. It must not flicker during a fight, because the in-game look appears and disappears with it.
+- `--csv` also logs `GameView` (`Summary`: after a fight without a results screen). It must not flicker during a fight, because the in-game look appears and disappears with it.
 
 ## Game behaviour that is easy to get wrong
 
@@ -66,6 +66,8 @@ Needs the .NET 11 SDK, ffmpeg in PATH (replay only) and Windows' English OCR lan
 - Local legends have affix 2101 in the datamine but no link to their name. The names are in `tools/update_bosses.py`, from the wiki.
 - The Abyss countdown pauses between the two halves and is shared by several bosses.
 - A drop of the bar often includes hits that were not read, so damage / drop is on average too low as an estimate of max HP. `HpEstimator` allows for that. Check changes to it against Stygian fights, where max HP is known.
+- With some characters the game shows the Moonsign below the party list, which moves the whole list up by 19 reference pixels (`PartyReader`).
+- After a kill in the Abyss, "On the other side..." or "Challenge Completed" replaces the HUD almost at once. In the open world and against weekly bosses the HUD stays.
 - Damage numbers can cover the HP bar for a second or two. Bar readings that jump down and back are not healing.
 - Boss shields have a thin bar of their own below the HP bar, drawn differently per shield, with sparkles that can cover a few pixels of the HP bar. HP does not move until the shield is gone.
 - The Stellar and Lunar reactions show slanted damage numbers that fade between white and a colour of their own (`HitReader.Fading`). They can be most of a team's damage, so without them the max HP is guessed wrong. A new reaction needs its colour there.

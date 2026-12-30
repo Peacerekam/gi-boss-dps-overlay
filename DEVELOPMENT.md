@@ -22,18 +22,20 @@ It is a normal window that can be resized, or minimized to the taskbar or the tr
 To get it back from the tray, double-click the icon or start the app again.
 
 - **Live**: DPS of the current fight, and the in-game overlay: show or hide it, or move it by dragging. The
-  overlay fades away when the DPS has not changed for a minute and comes back with the next fight.
+  Panel look fades away when the DPS has not changed for 30 seconds (can be changed in Settings) and comes back with the next fight.
   Three looks to choose from, with a preview:
   - *Panel* (default): a box with everything, including a graph. Can be moved, resized and made see-through.
   - *In-game*: continues the game's own HUD in its font and colours. DPS and estimated clear time sit next to the countdown, boss
     HP next to the bar, and two more lines below the objectives. It dims and disappears together with the game's HUD, and adds the
-    average DPS to the results screen. Its place and size are fixed. The font comes from the installed game; if that is not found,
+    average DPS to the results screen. Outside Stygian there is no results screen, so there the DPS and the fight time stay for
+    another 10 seconds (can be changed in Settings), or until a menu is opened. Its place and size are fixed. The font comes from the installed game; if that is not found,
     a similar Windows font is used.
-  - *In-game + Graph*: the same, with a graph of the DPS in the last 10 s below those lines. The dashed line is the average.
+  - *In-game + Graph*: the same, with a graph of the DPS in the last 10 s below those lines, and a larger one of the whole fight on the
+    results screen. The dashed line is the average.
 - **Runs**: past attempts from `runs.csv`. Click one to see its DPS chart (average of the last 5, 10, 20 or any other number of seconds; point at it for the
   exact numbers) and the DPS and damage of each rotation.
   Text in the tables can be selected and copied; a double click selects a whole cell. Clear runs moves all of it to the Recycle Bin.
-- **Settings**: overlay size, opacity and hiding from recordings, boss max HP, screenshots per second, game language, game window title.
+- **Settings**: overlay size, opacity, how long it stays, hiding from recordings, boss max HP, screenshots per second, game language, game window title.
 
 Closing the window closes the app. The fight is still read while you click around in another window, as long as nothing is in
 front of the boss HP bar.
@@ -58,7 +60,8 @@ over time, one file per attempt), `cache/` (boss HP, and a copy of the game's fo
    How a fight ended comes from the game: "Battle Complete" / "Challenge Completed" / "Battle Failed" title, or the
    dimmed Continue / Retry / Abandon menu. That menu pauses the clock.
 
-5. `GameView` (from `Pipeline`): whether the game shows a fight, the pause menu or the results screen, for the in-game look.
+5. `GameView` (from `Pipeline`): whether the game shows a fight, the pause menu or the results screen, for the in-game look. After other fights it is `Summary` for a
+   while. The party list (`PartyReader`) tells a kill from a burst cutscene, which hides the boss HP bar as well.
    `Overlay` shows either `DpsPanel` or the pieces of `GameHud`, each in a small window of its own. `DpsGraph` is the graph in both. `Readout` has the numbers for both.
 6. `Rotations`: a rotation starts when the main damage dealer (whoever is on the field longest) leaves for a while so the supports can
    set up again, and the DPS drops. `PartyReader` sees who is on the field from the key numbers next to the party. Among all

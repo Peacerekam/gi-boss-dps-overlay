@@ -38,7 +38,7 @@ sealed class Live
     public Live(Config cfg, string cacheDir, string? titleOverride)
     {
         _cfg = cfg; _cache = cacheDir; _title = titleOverride;
-        _pipe = new Pipeline(Path.Combine(cacheDir, "measured.json")) { Overrides = () => _cfg.HpOverrides, WatchResults = () => _cfg is { InGameLook: true, ShowOverlay: true } };
+        _pipe = new Pipeline(Path.Combine(cacheDir, "measured.json")) { Overrides = () => _cfg.HpOverrides, WatchResults = () => _cfg is { InGameLook: true, ShowOverlay: true }, SummarySeconds = () => _cfg.ResultSeconds };
         new Thread(Loop) { IsBackground = true, Name = "capture", Priority = ThreadPriority.BelowNormal }.Start();
     }
 

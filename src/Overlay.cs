@@ -24,7 +24,6 @@ sealed class Overlay : Window
     readonly Button _done = new() { Content = "Done", Margin = new(0, 6, 0, 0), Padding = new(12, 2, 12, 2), HorizontalAlignment = HorizontalAlignment.Left, Visibility = Visibility.Collapsed };
     IntPtr _hwnd;
 
-    static readonly TimeSpan FadeAfter = TimeSpan.FromMinutes(1);
     readonly Stopwatch _unchanged = Stopwatch.StartNew(), _quiet = Stopwatch.StartNew();
     (FightState, double, double) _last;
     bool _faded;
@@ -184,7 +183,7 @@ sealed class Overlay : Window
         // Switching it on, moving it or changing its settings has to show it as well.
         if (now != _last || s is not { GameFound: true } || !_cfg.ShowOverlay || Moving || Preview()) _unchanged.Restart();
         _last = now;
-        bool fade = _unchanged.Elapsed > FadeAfter;
+        bool fade = _cfg.FadeSeconds > 0 && _unchanged.Elapsed.TotalSeconds > _cfg.FadeSeconds;
         if (fade == _faded) return;
         _faded = fade;
         BeginAnimation(OpacityProperty, new DoubleAnimation(fade ? 0 : 1, TimeSpan.FromSeconds(fade ? 2 : 0.2)));

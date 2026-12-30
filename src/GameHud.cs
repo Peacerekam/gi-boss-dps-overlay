@@ -41,10 +41,16 @@ sealed class GameHud
     };
     // One more line on the results screen.
     readonly TextBlock _result = T(32, Gold);
-    readonly Piece _hpPiece, _dpsPiece, _clearPiece, _middlePiece, _list, _graphPiece, _resultPiece;
+    // To the right of the list there, and below the "New Record" mark. Larger, because now there is time to look at it.
+    readonly DpsGraph _resultGraph = new(ResultW, ResultH, Gold, 3, Soft, 2)
+    {
+        Finished = true, Fill = new LinearGradientBrush(C(0x70FADE8C), C(0x08FADE8C), 90), AvgLabel = new TextBlock { Text = "avg", FontSize = 20, Height = 24, Foreground = Soft }
+    };
+    readonly TextBlock _best = T(22, Soft), _half = T(20, Soft), _end = T(20, Soft);
+    readonly Piece _hpPiece, _dpsPiece, _clearPiece, _middlePiece, _list, _graphPiece, _resultPiece, _resultGraphPiece;
     public readonly Piece[] Pieces;
 
-    const int Row = 48, Plate = 300, GraphW = 440, GraphH = 96;
+    const int Row = 48, Plate = 300, GraphW = 440, GraphH = 96, ResultW = 500, ResultH = 220;
     long _nextText; (GameView, FightState) _shown;
 
     public GameHud()
@@ -59,7 +65,8 @@ sealed class GameHud
         _list = new(new(56, 430, 700, 2 * Row), true, Shadow(rows));
         _graphPiece = new(new(56, 430 + 2 * Row, 576, 132), true, GraphPlate(_graph));
         _resultPiece = new(new(676, 1059, 1208, 60), false, ResultRow("Average DPS", _result));
-        Pieces = new[] { _hpPiece, _dpsPiece, _clearPiece, _middlePiece, _list, _graphPiece, _resultPiece };
+        _resultGraphPiece = new(new(1930, 640, 590, 370), false, ResultGraph());
+        Pieces = new[] { _hpPiece, _dpsPiece, _clearPiece, _middlePiece, _list, _graphPiece, _resultPiece, _resultGraphPiece };
         foreach (var p in Pieces) { p.View.Width = p.Area.W; p.View.Height = p.Area.H; UseFont(p.View); }
     }
 
@@ -73,9 +80,10 @@ sealed class GameHud
         _hpPiece.Shown = fight;
         _dpsPiece.Shown = _clearPiece.Shown = fight && timed;
         _middlePiece.Shown = fight && !timed || summary;
-        _list.Shown = fight && placed;
+        _list.Shown = fight && placed || summary;
         _graphPiece.Shown = graph && _list.Shown;
         _resultPiece.Shown = view == GameView.Results;
+        _resultGraphPiece.Shown = graph && _resultPiece.Shown && s.History.Length > 1;
 
         // Numbers that change many times per second would not look like the game, and are hard to read.
         long now = Environment.TickCount64;
@@ -98,12 +106,18 @@ sealed class GameHud
         _clear.Inlines.Clear();
         _clear.Inlines.Add(new Run("Est. clear  ") { FontSize = 22, Foreground = Soft });
         _clear.Inlines.Add(new Run(clear) { Foreground = r.Pace switch { Pace.TooSlow => Red, Pace.InTime => Green, _ => White } });
-        _recent.Text = "DPS in last 10s: " + r.Recent;
+        // Afterwards it is more interesting how long it took. There is only one line in the Abyss.
+        string time = $"Fight time: {s.Elapsed:0}s";
+        _recent.Text = summary && abyss ? time : "DPS in last 10s: " + r.Recent;
         // Without a countdown there is no place for the clear time next to it, and no DPS that would be needed.
         _needRow.Visibility = abyss ? Visibility.Collapsed : Visibility.Visible;
-        _need.Text = s.Other && !s.Timed ? "Estimated clear: " + clear : "DPS needed: " + r.Need;
+        _need.Text = summary ? time : s.Other && !s.Timed ? "Estimated clear: " + clear : "DPS needed: " + r.Need;
         _result.Text = r.Dps;
         _graph.Update(s);
+        if (!_resultGraphPiece.Shown) return;
+        _resultGraph.Update(s);
+        _best.Text = _resultGraph.Best > 0 ? "Best: " + Readout.Rate(s, _resultGraph.Best) : "";
+        _half.Text = $"{s.Elapsed / 2:0}s"; _end.Text = $"{s.Elapsed:0}s";
     }
 
     static void Value(TextBlock t, string value, string unit)
@@ -159,6 +173,21 @@ sealed class GameHud
             Fill = new LinearGradientBrush(new GradientStopCollection { new(C(0x88C8D4F0), 0), new(C(0x66C8D4F0), 0.75), new(C(0x00C8D4F0), 1) }, 0)
         };
         return new Grid { Children = { strip, floor, Shadow(graph) } };
+    }
+
+    /// <summary>The whole fight, with a title and a time axis.</summary>
+    FrameworkElement ResultGraph()
+    {
+        const int left = 24, top = 72, floor = top + ResultH;
+        var c = new Canvas { Background = new SolidColorBrush(C(0x0EFFFFFF)) };
+        void Add(FrameworkElement e, double x, double y) { Canvas.SetLeft(e, x); Canvas.SetTop(e, y); c.Children.Add(e); }
+        void Centred(TextBlock t, double x, double y) { t.HorizontalAlignment = HorizontalAlignment.Center; Add(new Grid { Width = 100, Children = { t } }, x - 50, y); }
+        var title = T(26, White); title.Text = "DPS in last 10s"; Add(title, left, 16);
+        _best.HorizontalAlignment = HorizontalAlignment.Right; Add(new Grid { Width = 300, Children = { _best } }, left + ResultW - 300, 20);
+        Add(_resultGraph, left, top);
+        Add(new Rectangle { Width = ResultW, Height = 2, Fill = new SolidColorBrush(C(0x66C8D4F0)) }, left, floor);
+        var start = T(20, Soft); start.Text = "0s"; Centred(start, left + 8, floor + 12); Centred(_half, left + ResultW / 2, floor + 12); Centred(_end, left + ResultW - 8, floor + 12);
+        return Shadow(c);
     }
 
     /// <summary>Marks the newest point of the graph.</summary>

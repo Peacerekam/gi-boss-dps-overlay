@@ -9,16 +9,24 @@ namespace GiBossDps;
 static class PartyReader
 {
     const int Members = 4;
-    const double FirstY = 26, StepY = 122;   // centres of the boxes, in Region.Party
+    const double StepY = 122;
+    /// <summary>Centre of the first box, in Region.Party. The Moonsign, shown below the list with some characters, moves it up.</summary>
+    static readonly double[] FirstY = { 26, 7 };
 
     /// <param name="f">The <see cref="Region.Party"/> part of the screen.</param>
     /// <returns>1 to 4, or 0 if it can't be told: no full party, a cutscene, or something bright or opaque in the way.</returns>
     public static int Read(Frame f)
     {
+        foreach (double y in FirstY) if (Read(f, y) is int active and > 0) return active;
+        return 0;
+    }
+
+    static int Read(Frame f, double first)
+    {
         int active = 0;
         for (int i = 0; i < Members; i++)
         {
-            if (IsWhite(f, FirstY + i * StepY)) continue;
+            if (IsWhite(f, first + i * StepY)) continue;
             if (active != 0) return 0;
             active = i + 1;
         }

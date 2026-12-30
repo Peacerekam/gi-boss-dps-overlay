@@ -27,8 +27,8 @@ sealed class MainWindow : Window
     readonly StackPanel _previewBox = new();
     readonly TextBlock _previewHint = Hint("");
     readonly ComboBox _look = new() { MinWidth = 130 };
-    readonly TextBlock _fixedHint = Hint("Place, size and opacity are only for the Panel look, which can be chosen on the Live tab.");
-    readonly List<UIElement> _forPanel = new();   // settings that the in-game look does not have
+    readonly TextBlock _fixedHint = Hint("Place, size, opacity and fading out are only for the Panel look, which can be chosen on the Live tab.");
+    readonly List<UIElement> _forPanel = new(), _forGame = new();   // settings that only one kind of look has
     readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap, Margin = new(0, 8, 0, 8) };
     readonly CheckBox _show = new() { Content = "Show overlay in game", VerticalAlignment = VerticalAlignment.Center };
     readonly List<Button> _move = new();   // one per tab that has it
@@ -245,10 +245,16 @@ sealed class MainWindow : Window
         var sizeRow = Slide("Size", 0.6, 2.5, 0.05, _cfg.Size, v => $"{Num.Dec(v * 100, 0)} %", v => _cfg.Size = v, out var size);
         var opacityRow = Slide("Opacity", 0.3, 1, 0.01, _cfg.Opacity, v => $"{Num.Dec(v * 100, 0)} %", v => _cfg.Opacity = v, out var opacity);
         p.Children.Add(_fixedHint); p.Children.Add(sizeRow); p.Children.Add(opacityRow);
+        const double never = 125;   // one step past the longest time
+        var fadeRow = Slide("Fade out when idle for", 5, never, 5, _cfg.FadeSeconds > 0 ? _cfg.FadeSeconds : never, v => v >= never ? "never" : $"{v:0} s", v => _cfg.FadeSeconds = v >= never ? 0 : v, out _);
+        var resultRow = Slide("Stay after a fight for", 0, 60, 5, _cfg.ResultSeconds, v => v == 0 ? "off" : $"{v:0} s", v => _cfg.ResultSeconds = v, out _);
+        _forGame.Add(resultRow);
+        p.Children.Add(fadeRow); p.Children.Add(resultRow);
+        p.Children.Add(Hint("Stay after a fight is for the In-game looks outside Stygian Onslaught, where the game has no results screen."));
         p.Children.Add(Check("Hide the overlay from recordings and screenshots", _cfg.HideFromRecordings, v => _cfg.HideFromRecordings = v));
         var look = new WrapPanel();
         var resetLook = Button("Reset size and opacity", () => { var d = new Config(); size.Value = d.Size; opacity.Value = d.Opacity; });
-        _forPanel.AddRange(new[] { sizeRow, opacityRow, resetLook });
+        _forPanel.AddRange(new[] { sizeRow, opacityRow, fadeRow, resetLook });
         foreach (var b in new[] { MoveButton(), ResetPosition(), resetLook })
         { b.Margin = new(0, 6, 8, 0); look.Children.Add(b); }
         p.Children.Add(look);
@@ -319,7 +325,9 @@ sealed class MainWindow : Window
         bool game = _cfg.InGameLook;
         _previewBox.Visibility = _fixedHint.Visibility = game ? Visibility.Visible : Visibility.Collapsed;
         if (game) { _preview.Update(s, _cfg.Look == OverlayLook.GameGraph); _previewHint.Text = s.State == FightState.Idle ? "Overlay in game, with example numbers" : "Overlay in game"; if (!GameFont.Found) _previewHint.Text += ". Genshin's own font was not found, so a similar one is used."; }
-        foreach (var e in _forPanel) { e.IsEnabled = !game; if (e is Grid) e.Opacity = game ? 0.4 : 1; }   // the theme does not grey out sliders
+        void Enable(UIElement e, bool on) { e.IsEnabled = on; if (e is Grid) e.Opacity = on ? 1 : 0.4; }   // the theme does not grey out sliders
+        foreach (var e in _forPanel) Enable(e, !game);
+        foreach (var e in _forGame) Enable(e, game);
         foreach (var b in _move) { b.Content = _overlay.Moving ? "Done moving" : "Move overlay"; b.IsEnabled = !game && (s.GameFound || _overlay.Moving); }
         (_status.Text, _status.Foreground) =
             !s.GameFound ? ("Waiting for Genshin Impact. Run it in borderless or windowed mode.", DpsPanel.Gold) :

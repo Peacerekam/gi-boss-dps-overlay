@@ -24,6 +24,10 @@ sealed class Config
     public double Y { get; set; } = 480;
     public double Size { get; set; } = 1.35;
     public double Opacity { get; set; } = 0.88;
+    /// <summary>Seconds without any change after which the panel fades out. 0: never.</summary>
+    public double FadeSeconds { get; set; } = 30;
+    /// <summary>How long the in-game look stays after a fight that has no results screen, in seconds.</summary>
+    public double ResultSeconds { get; set; } = 10;
     public int CaptureFps { get; set; } = 20;
     public bool ShowOverlay { get; set; } = true;
     public bool Hotkeys { get; set; } = true;

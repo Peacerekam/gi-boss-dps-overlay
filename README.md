@@ -40,7 +40,7 @@ The picture at the top shows the **In-game + Graph** look in Stygian Onslaught. 
 2. Run Genshin Impact in **borderless or windowed** mode.
 3. Fight a boss. The overlay shows the numbers by itself.
 
-You can change the look of the overlay on the **Live** tab, and its size and opacity in **Settings**.
+You can change the look of the overlay on the **Live** tab, and its size, opacity and how long it stays in **Settings**.
 
 - **Update:** the app tells you when there is a new version. Click **Update now**, and it downloads it and restarts. Your settings and runs are kept.
 - **Remove:** delete the folder.
