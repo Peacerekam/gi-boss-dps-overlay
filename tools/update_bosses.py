@@ -83,6 +83,27 @@ SAME = {"Half-Tulpa": "Hydro Tulpa"}  # the same name in some languages; the sec
 
 
 
+# Weekly bosses (by the name on the HP bar) that fight together with something that has other HP, and that has either the same name
+# or none in the datamine, such as an earlier phase. It may well have the same name on screen.
+OTHER_PHASES = {"La Signora", "Everlasting Lord of Arcane Wisdom", "Warden of the Last Oasis", "All-Devouring Narwhal", "Ascended King",
+                "Sublimated Queen", "Exalted Master of the Heretical Path", "Ronova"}
+
+
+def weekly_bosses(excel):
+    """Which version of a boss is the one in its weekly domain: {monster id: True if killing it is what completes the domain}."""
+    passes = {p["id"]: p for p in excel("DungeonPass")}
+    weekly = {}
+    for d in excel("Dungeon"):
+        if d.get("type") != "DUNGEON_BOSS":
+            continue
+        for i in d.get("previewMonsterList", []):
+            weekly.setdefault(i, False)
+        for c in passes.get(d.get("passCond"), {}).get("conds", []):
+            if c.get("condType") == "DUNGEON_COND_KILL_MONSTER":
+                weekly[c["param"][0]] = True
+    return weekly
+
+
 def texts(root, language):
     """All texts of the game in one language. The larger ones are split over several files."""
     files = [root / "TextMap" / f"{kind}{language}{part}.json" for kind in ("TextMap", "TextMap_Medium") for part in ("", "_0", "_1")]
@@ -98,7 +119,7 @@ def translate(job):
     root, language, hashes, levels = job
     own, names = texts(root, language), {}
     for english, keys in hashes.items():
-        for name in {own.get(k, "") for k in keys} - {""}:
+        for name in dict.fromkeys(own.get(k, "") for k in keys if own.get(k)):
             # Where two names are the same in this language, take the one with more ways to have HP (the list is sorted by that).
             names.setdefault(name, english)
     for english, key in levels.items():
@@ -116,7 +137,17 @@ def main():
     describe = {d["id"]: d for d in excel("MonsterDescribe")}
     title = {x["titleID"]: text.get(str(x.get("titleNameTextMapHash")), "") for x in excel("MonsterTitle")}
 
+    inverted = {x["titleID"] for x in excel("MonsterTitle") if x.get("isInverted")}
+    special = defaultdict(dict)   # id -> {text key: name}
+    for x in excel("MonsterSpecialName"):
+        if name := text.get(key := str(x.get("specialNameTextMapHash"))):
+            special[x["specialNameLabID"]][key] = name
+
+    weekly = weekly_bosses(excel)
     found = defaultdict(Counter)
+    on_bar = defaultdict(set)   # name -> HP of the bosses of weekly domains and their stories with that name on their HP bar
+    in_domain = defaultdict(lambda: defaultdict(set))   # the same for the domain only: name -> is it the monster to kill -> HP
+    extra = {}   # text keys of the names that only "special" has
     stygian = set()
     for m in excel("Monster"):
         d = describe.get(m.get("describeId"), {})
@@ -132,8 +163,31 @@ def main():
             names = LEGENDS.get(m["id"], [])
         for name in names:
             found[name][hp] += 1
+        if m["id"] // 1000000 == 29 and d.get("titleID"):
+            # The HP bar has the title above the special name, or below it if the title is "inverted".
+            shown = special[d.get("specialNameLabID")] if d["titleID"] in inverted else {None: title.get(d["titleID"], "")}
+            for key, name in shown.items():
+                if not name:
+                    continue
+                if name not in names:
+                    found[name][hp] += 1
+                    extra[key] = name
+                on_bar[name].add(hp)
+                if m["id"] in weekly:
+                    in_domain[name][weekly[m["id"]]].add(hp)
 
     bosses = {n: [list(hp) for hp, _ in sorted(c.items(), key=lambda x: (-x[1], x[0][0]))] for n, c in sorted(found.items())}
+    for name, hps in on_bar.items():
+        bosses[name].sort(key=lambda v: tuple(v) not in hps)
+    for name, hps in in_domain.items():
+        # The list of monsters shown for a domain can be outdated, but not what has to be killed.
+        real = hps.get(True) or hps[False]
+        if len(bosses[name]) < 2 or len(real) != 1:
+            continue
+        real = list(*real)
+        settled = name not in OTHER_PHASES
+        bosses[name] = [real + [1] * settled] + [v for v in bosses[name] if v != real]
+        print(f"Weekly: {name} {real[0]}{'' if settled else ' (not certain)'}")
     for names in LEGENDS.values():
         for name in names:
             if name not in bosses:
@@ -151,7 +205,7 @@ def main():
     print(f"{len(bosses)} names, {sum(len(v) > 1 for v in bosses.values())} with several HP values -> {out}")
 
     hashes = defaultdict(list)  # of every name, also of those only used in Stygian Onslaught
-    named = [d.get("nameTextMapHash") for d in describe.values()] + [x.get("titleNameTextMapHash") for x in excel("MonsterTitle")]
+    named = [d.get("nameTextMapHash") for d in describe.values()] + [x.get("titleNameTextMapHash") for x in excel("MonsterTitle")] + list(extra)
     for key in dict.fromkeys(map(str, named)):
         if (name := text.get(key)) and (name in bosses or name in stygian):
             hashes[name].append(key)

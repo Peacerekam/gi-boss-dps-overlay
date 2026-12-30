@@ -9,6 +9,7 @@ namespace GiBossDps;
 /// <summary>
 /// Max HP of every named monster at every level, from the game's own data (bosses.json, made by tools/update_bosses.py).
 /// A name can have several versions with different HP, e.g. one in the open world and one in an event.
+/// That of a weekly boss comes first, before the one in the story quest.
 /// </summary>
 static class MonsterTable
 {
@@ -47,6 +48,9 @@ static class MonsterTable
 
     /// <returns>The English name.</returns>
     public static string? MatchName(string ocr, GameLanguage language) => language.Match(ocr, D.bosses.Keys, 0.8);
+
+    /// <summary>Of several values, the first is that of the weekly boss, and nothing else there has the same name on its HP bar. Then the first one is marked with a third number.</summary>
+    public static bool WeeklyKnown(string name) => D.bosses.TryGetValue(name, out var versions) && versions[0].Length > 2;
 
     /// <summary>Possible max HP values, the likeliest first. Empty if the name is unknown, e.g. for a new boss.</summary>
     /// <param name="timed">There is a countdown, so HP can be multiplied.</param>

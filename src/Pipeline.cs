@@ -234,14 +234,14 @@ sealed class Pipeline
         var possible = Possible(name, level, timed);
         if (Overrides().TryGetValue(b.Key, out double hp)) b = b with { MaxHp = hp };
         else if (_measured.TryGetValue(MeasuredKey(b.Key, timed), out hp) && possible.Contains(hp)) b = b with { MaxHp = hp };
-        else b = b with { MaxHp = possible.FirstOrDefault(), Approx = !Certain(possible, timed), Unconfirmed = true };
+        else b = b with { MaxHp = possible.FirstOrDefault(), Approx = !Certain(name, possible, timed), Unconfirmed = true };
         return Others[b.Key] = b;
     }
 
     double[] Possible(string name, int level, bool timed) => MonsterTable.Candidates(name, level, timed, Recorded ?? DateTime.Now);
 
-    /// <summary>Only one max HP is possible. Where there is a countdown, it can be multiplied, so there it never is.</summary>
-    static bool Certain(double[] possible, bool timed) => !timed && possible.Distinct().Count() == 1;
+    /// <summary>Only one max HP is possible, or it is a weekly boss. Where there is a countdown, it can be multiplied, so there it never is.</summary>
+    static bool Certain(string name, double[] possible, bool timed) => !timed && (possible.Distinct().Count() == 1 || MonsterTable.WeeklyKnown(name));
 
     /// <summary>Whenever the bar has dropped and rests again, compares the drop with the damage numbers on screen.</summary>
     void Measure(Boss boss, double t, Func<Frame?> field)
@@ -253,7 +253,7 @@ sealed class Pipeline
             {
                 // Hits can still show that the only value in the game data is wrong here, e.g. in co-op.
                 var known = Possible(boss.Name, boss.Level, Tracker.Timed);
-                bool certain = exact || known.Contains(hp) && Certain(known, Tracker.Timed);
+                bool certain = exact || known.FirstOrDefault() == hp && Certain(boss.Name, known, Tracker.Timed);
                 Boss = Others[key] = boss with { MaxHp = Math.Round(hp), Approx = !certain, Unconfirmed = !exact };
                 if (exact) Remember(MeasuredKey(key, Tracker.Timed), hp);
                 if (exact) return;
