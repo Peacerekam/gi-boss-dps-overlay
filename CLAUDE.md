@@ -57,14 +57,15 @@ Needs the .NET 11 SDK, ffmpeg in PATH (replay only) and Windows' English OCR lan
 - The bar hides during burst cutscenes while the timer stays visible. That is not the end of a fight.
 - A dimmed HUD is the Continue / Retry / Abandon menu, and the countdown is paused. A red arena fading out after a kill has the same colours, so compare the bar with its surroundings.
 - After a kill the HUD vanishes at full brightness, sometimes from high HP in one hit. Low HP is not proof of a kill.
-- The last timer digit can change at the moment of the kill, so the official time comes from the results screen.
+- The last timer digit can change at the moment of the kill, so the official time comes from the results screen. It lists the best time so far, though: after a slower run the row has an older, faster time.
 - Time limits differ by difficulty: 120 s seen on Dire, 600 s on Hard.
 
 - Menacing (Lv. 100) multiplies boss HP by a factor that differs per boss (1,16 to 3,98 in season 5269014). lunaris.moe only has the value without it: exactly the Lv. 90 HP x 1,49487, for all six bosses of seasons 5269013 and 5269014, on the website as well. Hard, Fearless and Dire are right there (checked against damage numbers). `BossDb.Menacing` needs new values every season.
 - Stygian bosses also exist elsewhere under the same name with different HP, so a name alone never identifies them.
 - The same boss name can have several HP values in the datamine. The Spiral Abyss multiplies it, by floor and game version (`MonsterTable.Multipliers`, from the wiki page Enemy/Level_Scaling). Floor 12 was 2,5 in January and May 2024 (measured on two bosses), 3,75 from December 2024 at the latest until 7.1 (measured on several bosses) and is 4,75 since (measured on one boss, Chimeric Winged Lion Lv. 95: 4 704 134). If the version used there is not the first in `bosses.json`, add it to `MonsterTable.InAbyss`.
 - Local legends have affix 2101 in the datamine but no link to their name. The names are in `tools/update_bosses.py`, from the wiki.
-- Which name the HP bar shows on top is in the datamine: the title, or the special name if the title has `isInverted` (e.g. "Stormterror Dvalin"). It fits every bar seen in recordings. `tools/update_bosses.py` uses it for the weekly bosses (monster IDs 29xxxxxx).
+- Which name the HP bar shows on top is in the datamine: the title, or the special name if the title has `isInverted` (e.g. "Stormterror Dvalin"). It fits every bar seen in recordings. `tools/update_bosses.py` uses it for the weekly (monster IDs 29xxxxxx) and open-world bosses.
+- `InvestigationMonsterConfigData` (category Boss) has the monster IDs of the open-world bosses, so it says which HP is theirs. It says nothing about the Abyss.
 - Weekly domains: `DungeonPassExcelConfigData` has the monster to kill. `previewMonsterList` can name an older version (La Signora). Earlier phases have other HP and no name in the datamine.
 - The Abyss countdown pauses between the two halves and is shared by several bosses.
 - A drop of the bar often includes hits that were not read, so damage / drop is on average too low as an estimate of max HP. `HpEstimator` allows for that. Check changes to it against Stygian fights, where max HP is known.

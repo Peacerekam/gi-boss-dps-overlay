@@ -45,25 +45,28 @@ sealed class HudOcr
     /// <summary>
     /// Results screen: "Battle Complete" / "Challenge Completed" / "Battle Failed", and further down one row per boss
     /// with its official time ("Battle-Hardened Glacial Wolf: Glacial Soul   103s"). Rows fade in after the title.
+    /// The time is the best one so far, so it can be from an earlier fight (Record).
     /// </summary>
-    public (ResultTitle Title, int? Seconds) ReadResults(Frame f, string? boss, int expected)
+    public (ResultTitle Title, int? Seconds, int? Record) ReadResults(Frame f, string? boss, int expected)
     {
         const double up = 0.75;
         var lines = Recognize(f, 0, 0, Region.Results.W, Region.Results.H, redOnly: true, lo: 130, hi: 225, up, _text).Lines;
         var title = Language.Title(string.Join(" ", lines.Select(l => l.Text)));
         // Where the title cannot be read, a time next to the boss that fits the countdown means the same.
-        if (boss == null || title != ResultTitle.Complete && (title != ResultTitle.None || Language.ReadableTitles)) return (title, null);
+        if (boss == null || title != ResultTitle.Complete && (title != ResultTitle.None || Language.ReadableTitles)) return (title, null, null);
 
         // The rest of a long name can be on the next line.
         var want = Language.Local(boss).Select(n => GameLanguage.Letters(Regex.Split(n, @"[:：·・（«]| [-–—] ").First(p => p.Any(char.IsLetter)))).ToArray();
         var row = lines.FirstOrDefault(l => want.Any(w => IsRow(GameLanguage.Letters(l.Text), w)));
         double y = row?.Words.Average(Middle) ?? 0;
         // Long names wrap onto a second line, which leaves the time half a line lower. Rows are 150 px apart, below the total time.
-        var times = lines.SelectMany(l => l.Words).Where(w => w.BoundingRect.X >= 900 * up && (row != null ? Math.Abs(Middle(w) - y) <= 45 * up : Middle(w) > 330 * up))
-            .Select(w => Time(w.Text)).OfType<int>().Distinct().ToArray();
-        if (row != null && times.Length > 0) return (ResultTitle.Complete, times[0]);
+        var words = lines.SelectMany(l => l.Words).Where(w => w.BoundingRect.X >= 900 * up && (row != null ? Math.Abs(Middle(w) - y) <= 45 * up : Middle(w) > 330 * up))
+            .Select(w => w.Text).ToArray();
+        var times = words.Select(Time).OfType<int>().Distinct().ToArray();
+        if (row != null && times.Length > 0) return (ResultTitle.Complete, times[0], null);
+        if (row != null && words.Length == 1 && Digits(words[0].TrimEnd('.', ',')) is { Length: >= 2 } d && int.TryParse(d[..^1], out int best) && best > 0 && best < expected - 2) return (title, null, best);
         // Outside of English a name can be unreadable. Then a time will do if it is the only one that fits.
-        return Language != GameLanguage.English && times.Length == 1 ? (ResultTitle.Complete, times[0]) : (title, null);
+        return Language != GameLanguage.English && times.Length == 1 ? (ResultTitle.Complete, times[0], null) : (title, null, null);
 
         double Middle(OcrWord w) => w.BoundingRect.Y + w.BoundingRect.Height / 2;
 

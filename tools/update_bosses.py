@@ -104,6 +104,11 @@ def weekly_bosses(excel):
     return weekly
 
 
+def world_bosses(excel):
+    """Monster ids of the bosses in the open world, from the boss list of the Adventurer Handbook."""
+    return [set(x["monsterIdList"]) for x in excel("InvestigationMonster") if x.get("monsterCategory") == "Boss"]
+
+
 def texts(root, language):
     """All texts of the game in one language. The larger ones are split over several files."""
     files = [root / "TextMap" / f"{kind}{language}{part}.json" for kind in ("TextMap", "TextMap_Medium") for part in ("", "_0", "_1")]
@@ -131,7 +136,7 @@ def translate(job):
 def main():
     root = Path(sys.argv[1])
     load = lambda p: json.loads((root / p).read_text(encoding="utf8"))
-    excel = lambda n: load(f"ExcelBinOutput/{n}ExcelConfigData.json")
+    excel = lambda n: load(f"ExcelBinOutput/{n}{'' if n.startswith('Investigation') else 'Excel'}ConfigData.json")
 
     text = texts(root, "EN")
     describe = {d["id"]: d for d in excel("MonsterDescribe")}
@@ -144,6 +149,8 @@ def main():
             special[x["specialNameLabID"]][key] = name
 
     weekly = weekly_bosses(excel)
+    world = set().union(*world_bosses(excel))
+    in_world = defaultdict(set)   # name on the HP bar -> HP in the open world
     found = defaultdict(Counter)
     on_bar = defaultdict(set)   # name -> HP of the bosses of weekly domains and their stories with that name on their HP bar
     in_domain = defaultdict(lambda: defaultdict(set))   # the same for the domain only: name -> is it the monster to kill -> HP
@@ -163,7 +170,7 @@ def main():
             names = LEGENDS.get(m["id"], [])
         for name in names:
             found[name][hp] += 1
-        if m["id"] // 1000000 == 29 and d.get("titleID"):
+        if (m["id"] // 1000000 == 29 or m["id"] in world) and d.get("titleID"):
             # The HP bar has the title above the special name, or below it if the title is "inverted".
             shown = special[d.get("specialNameLabID")] if d["titleID"] in inverted else {None: title.get(d["titleID"], "")}
             for key, name in shown.items():
@@ -172,6 +179,10 @@ def main():
                 if name not in names:
                     found[name][hp] += 1
                     extra[key] = name
+                if m["id"] in world:
+                    in_world[name].add(hp)
+                if m["id"] // 1000000 != 29:
+                    continue
                 on_bar[name].add(hp)
                 if m["id"] in weekly:
                     in_domain[name][weekly[m["id"]]].add(hp)
@@ -188,6 +199,11 @@ def main():
         settled = name not in OTHER_PHASES
         bosses[name] = [real + [1] * settled] + [v for v in bosses[name] if v != real]
         print(f"Weekly: {name} {real[0]}{'' if settled else ' (not certain)'}")
+    for name, hps in in_world.items():
+        if len(bosses[name]) > 1:
+            if len(hps) == 1:   # The order stays, because the open world says nothing about the Abyss.
+                bosses[name] = [v + [1] if tuple(v) in hps else v for v in bosses[name]]
+            print(f"Open world: {name} {sorted(hps)} of {bosses[name]}")
     for names in LEGENDS.values():
         for name in names:
             if name not in bosses:

@@ -315,6 +315,9 @@ sealed class FightTracker
         _history.Add((Elapsed, Fraction));
     }
 
+    /// <summary>The results screen shows a faster time from an earlier fight, so it will not say how long this one took.</summary>
+    public void KeepOwnTime() { if (AwaitingTime) Settle(null); }
+
     /// <summary>End of input: report a result that is still waiting for its official time or for the menu to be left.</summary>
     public void Flush()
     {

@@ -46,6 +46,7 @@ sealed class Pipeline
     /// <summary>Keep looking at the results screen after a fight, to know when it closes.</summary>
     public Func<bool> WatchResults = () => false;
     double _nextWatch; int _resultsMissed;
+    int _record, _recordSeen;
     /// <summary>How long to show a summary after a fight without a results screen, in seconds.</summary>
     public Func<double> SummarySeconds = () => 10;
     double _summaryAt = double.NaN, _nextHud; bool _menu;
@@ -109,11 +110,15 @@ sealed class Pipeline
             _nextTimer = Timer != null ? t + 0.095 : fighting && !Tracker.Timed ? t + 0.3 : t;   // retry at once if unreadable
         }
         bool dimmed = fighting && !Tracker.Other && !Bar.Visible && Timer == null && BarReader.IsDimmed(f, Tracker.Fraction);
-        (ResultTitle Title, int? Seconds) result = default;
+        (ResultTitle Title, int? Seconds, int? Record) result = default;
         if ((Tracker.AwaitingResult || Tracker.AwaitingTime) && t >= _nextResult && results() is Frame rf)
         {
             result = _ocr.ReadResults(rf, Boss?.Name ?? _name, Tracker.TimeLimit - Tracker.LastTimer);
             _nextResult = t + 0.25;
+            // Rows fade in and digits can be misread, so it has to be the same time three times in a row.
+            _recordSeen = result.Record is not int best ? 0 : best == _record ? _recordSeen + 1 : 1;
+            _record = result.Record ?? 0;
+            if (_recordSeen >= 3) Tracker.KeepOwnTime();
         }
         Tracker.Update(t, Bar, Timer, dimmed, result.Title, result.Seconds, !fighting && UntimedBoss(f, t));
 
@@ -149,6 +154,7 @@ sealed class Pipeline
         _nextWatch = t + 0.3;
         // One frame can be misread, so it takes two to say that the screen was closed.
         if (results() is Frame f && _ocr.ReadResults(f, null, 0).Title != ResultTitle.None) { _resultsMissed = 0; return GameView.Results; }
+        _nextWatch = t + 0.1;
         return ++_resultsMissed >= 2 ? GameView.None : View;
     }
 
@@ -240,8 +246,8 @@ sealed class Pipeline
 
     double[] Possible(string name, int level, bool timed) => MonsterTable.Candidates(name, level, timed, Recorded ?? DateTime.Now);
 
-    /// <summary>Only one max HP is possible, or it is a weekly boss. Where there is a countdown, it can be multiplied, so there it never is.</summary>
-    static bool Certain(string name, double[] possible, bool timed) => !timed && (possible.Distinct().Count() == 1 || MonsterTable.WeeklyKnown(name));
+    /// <summary>Only one max HP is possible, or the game's lists of open-world and weekly bosses say which. Where there is a countdown, it can be multiplied, so there it never is.</summary>
+    static bool Certain(string name, double[] possible, bool timed) => !timed && (possible.Distinct().Count() == 1 || MonsterTable.Known(name));
 
     /// <summary>Whenever the bar has dropped and rests again, compares the drop with the damage numbers on screen.</summary>
     void Measure(Boss boss, double t, Func<Frame?> field)

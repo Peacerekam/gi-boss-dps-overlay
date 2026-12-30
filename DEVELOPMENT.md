@@ -77,6 +77,7 @@ over time, one file per attempt), `cache/` (boss HP, and a copy of the game's fo
 - Local legends: the game data has their HP but not which name it belongs to. That list is in `tools/update_bosses.py`, from the
   Genshin Fandom wiki, so new legends have to be added there. Lower world levels only lower the boss level, which is read from the screen.
 - Outside fights with a countdown, a boss with only one possible HP value (e.g. local legends) has no `~` from the start.
+- Open-world bosses: the boss list of the Adventurer Handbook says which of several values is the one in the open world, so there is no `~` either.
 - Weekly bosses: the value of the weekly domain comes first, the one of the story quest after it. There is no `~` either, unless another phase
   or enemy of the same fight may have the same name on its HP bar (`OTHER_PHASES` in `tools/update_bosses.py`). Hits can still correct it.
 - Co-op raises boss HP. The app only finds out from hits, and in a short fight it may not, so DPS can read too low there.
